@@ -1,7 +1,7 @@
 {
   "version": "6",
   "dialect": "sqlite",
-  "id": "4488e8b2-eba3-48b4-b4ff-fbd4dfd082e0",
+  "id": "240f4be9-65f7-4176-9376-fd2daa9b443c",
   "prevId": "db6cb54e-54fe-44b2-a1a9-954bb9795978",
   "tables": {
     "account": {
@@ -719,21 +719,6 @@
           "notNull": true,
           "autoincrement": false,
           "default": false
-        },
-        "locked": {
-          "name": "locked",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": true,
-          "autoincrement": false,
-          "default": false
-        },
-        "passwordHash": {
-          "name": "passwordHash",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false,
-          "autoincrement": false
         }
       },
       "indexes": {
@@ -995,6 +980,14 @@
         },
         "summarizationStatus": {
           "name": "summarizationStatus",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false,
+          "default": "'pending'"
+        },
+        "embeddingStatus": {
+          "name": "embeddingStatus",
           "type": "text",
           "primaryKey": false,
           "notNull": false,

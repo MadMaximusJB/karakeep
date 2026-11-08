@@ -5,7 +5,25 @@ import { users } from "@karakeep/db/schema";
 
 import type { Context } from "./index";
 import { createCallerFactory } from "./index";
+import { User } from "./models/users";
 import { appRouter } from "./routers/_app";
+
+const testQueueMocks = vi.hoisted(() => ({
+  adminMaintenanceEnqueue: vi.fn(),
+  assetPreprocessingEnqueue: vi.fn(),
+  embeddingsEnqueue: vi.fn(),
+  linkCrawlerEnqueue: vi.fn(),
+  lowPriorityCrawlerEnqueue: vi.fn(),
+  openAIEnqueue: vi.fn(),
+  ruleEngineEnqueue: vi.fn(),
+  searchIndexingEnqueue: vi.fn(),
+  triggerSearchReindex: vi.fn(),
+  videoWorkerEnqueue: vi.fn(),
+}));
+
+export function getTestQueueMocks() {
+  return testQueueMocks;
+}
 
 export function getTestDB() {
   return getInMemoryDB(true);
@@ -31,6 +49,29 @@ export async function seedUsers(db: TestDB) {
       },
     ])
     .returning();
+}
+
+/**
+ * Creates a user (and, when a password is given, its credential account) the
+ * same way the app does, returning the shape the old `users.create` procedure
+ * returned.
+ */
+export async function createTestUser(
+  db: TestDB,
+  input: {
+    name: string;
+    email: string;
+    password?: string;
+    role?: "user" | "admin";
+  },
+) {
+  const user = await User.createRaw(db, input);
+  return {
+    id: user.id,
+    name: user.name,
+    email: user.email,
+    role: user.role,
+  };
 }
 
 export function getApiCaller(
@@ -105,19 +146,34 @@ export function defaultBeforeEach(seedDB = true) {
         (await original()) as typeof import("@karakeep/shared-server");
       return {
         ...mod,
+        AdminMaintenanceQueue: {
+          enqueue: testQueueMocks.adminMaintenanceEnqueue,
+        },
+        AssetPreprocessingQueue: {
+          enqueue: testQueueMocks.assetPreprocessingEnqueue,
+        },
         LinkCrawlerQueue: {
-          enqueue: vi.fn(),
+          enqueue: testQueueMocks.linkCrawlerEnqueue,
+        },
+        LowPriorityCrawlerQueue: {
+          enqueue: testQueueMocks.lowPriorityCrawlerEnqueue,
         },
         OpenAIQueue: {
-          enqueue: vi.fn(),
+          enqueue: testQueueMocks.openAIEnqueue,
+        },
+        EmbeddingsQueue: {
+          enqueue: testQueueMocks.embeddingsEnqueue,
         },
         SearchIndexingQueue: {
-          enqueue: vi.fn(),
+          enqueue: testQueueMocks.searchIndexingEnqueue,
         },
         RuleEngineQueue: {
-          enqueue: vi.fn(),
+          enqueue: testQueueMocks.ruleEngineEnqueue,
         },
-        triggerSearchReindex: vi.fn(),
+        VideoWorkerQueue: {
+          enqueue: testQueueMocks.videoWorkerEnqueue,
+        },
+        triggerSearchReindex: testQueueMocks.triggerSearchReindex,
       };
     });
     Object.assign(context, await buildTestContext(seedDB));

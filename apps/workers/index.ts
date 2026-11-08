@@ -1,11 +1,10 @@
 import "dotenv/config";
 
-import { buildServer } from "server";
-
 import {
   AdminMaintenanceQueue,
   AssetPreprocessingQueue,
   BackupQueue,
+  EmbeddingsQueue,
   FeedQueue,
   initEventLogger,
   initTracing,
@@ -26,64 +25,89 @@ import serverConfig from "@karakeep/shared/config";
 import logger from "@karakeep/shared/logger";
 
 import { shutdownPromise } from "./exit";
-import { AdminMaintenanceWorker } from "./workers/adminMaintenanceWorker";
-import { AssetPreprocessingWorker } from "./workers/assetPreprocessingWorker";
-import { BackupSchedulingWorker, BackupWorker } from "./workers/backupWorker";
-import { CrawlerWorker } from "./workers/crawlerWorker";
-import { FeedRefreshingWorker, FeedWorker } from "./workers/feedWorker";
-import { ImportWorker } from "./workers/importWorker";
-import { OpenAiWorker } from "./workers/inference/inferenceWorker";
-import { RuleEngineWorker } from "./workers/ruleEngineWorker";
-import { SearchIndexingWorker } from "./workers/searchWorker";
-import { VideoWorker } from "./workers/videoWorker";
-import { WebhookWorker } from "./workers/webhookWorker";
+import { buildServer } from "./server";
+
+let backupSchedulingWorker:
+  | typeof import("./workers/backupWorker").BackupSchedulingWorker
+  | undefined;
+let feedRefreshingWorker:
+  | typeof import("./workers/feedWorker").FeedRefreshingWorker
+  | undefined;
 
 const workerBuilders = {
   crawler: async () => {
+    const { CrawlerWorker } = await import("./workers/crawlerWorker");
     await LinkCrawlerQueue.ensureInit();
     return CrawlerWorker.build(LinkCrawlerQueue);
   },
   lowPriorityCrawler: async () => {
+    const { CrawlerWorker } = await import("./workers/crawlerWorker");
     await LowPriorityCrawlerQueue.ensureInit();
     return CrawlerWorker.build(LowPriorityCrawlerQueue);
   },
+  embeddings: async () => {
+    const { EmbeddingsWorker } = await import("./workers/embeddingsWorker");
+    await EmbeddingsQueue.ensureInit();
+    return EmbeddingsWorker.build();
+  },
   inference: async () => {
+    const { OpenAiWorker } =
+      await import("./workers/inference/inferenceWorker");
     await OpenAIQueue.ensureInit();
     return OpenAiWorker.build();
   },
   search: async () => {
+    const { SearchIndexingWorker } = await import("./workers/searchWorker");
     await SearchIndexingQueue.ensureInit();
     return SearchIndexingWorker.build();
   },
   adminMaintenance: async () => {
+    const { AdminMaintenanceWorker } =
+      await import("./workers/adminMaintenanceWorker");
     await AdminMaintenanceQueue.ensureInit();
     return AdminMaintenanceWorker.build();
   },
   video: async () => {
+    const { VideoWorker } = await import("./workers/videoWorker");
     await VideoWorkerQueue.ensureInit();
     return VideoWorker.build();
   },
   feed: async () => {
+    const { FeedRefreshingWorker, FeedWorker } =
+      await import("./workers/feedWorker");
+    feedRefreshingWorker = FeedRefreshingWorker;
     await FeedQueue.ensureInit();
     return FeedWorker.build();
   },
   assetPreprocessing: async () => {
+    const { AssetPreprocessingWorker } =
+      await import("./workers/assetPreprocessingWorker");
     await AssetPreprocessingQueue.ensureInit();
     return AssetPreprocessingWorker.build();
   },
   webhook: async () => {
+    const { WebhookWorker } = await import("./workers/webhookWorker");
     await WebhookQueue.ensureInit();
     return WebhookWorker.build();
   },
   ruleEngine: async () => {
+    const { RuleEngineWorker } = await import("./workers/ruleEngineWorker");
     await RuleEngineQueue.ensureInit();
     return RuleEngineWorker.build();
   },
   backup: async () => {
+    const { BackupSchedulingWorker, BackupWorker } =
+      await import("./workers/backupWorker");
+    backupSchedulingWorker = BackupSchedulingWorker;
     await BackupQueue.ensureInit();
     return BackupWorker.build();
   },
 } as const;
+
+async function buildImportWorker() {
+  const { ImportWorker } = await import("./workers/importWorker");
+  return new ImportWorker();
+}
 
 type WorkerName = keyof typeof workerBuilders | "import";
 const enabledWorkers = new Set(serverConfig.workers.enabledWorkers);
@@ -101,8 +125,8 @@ function isWorkerEnabled(name: WorkerName) {
 
 async function main() {
   await loadAllPlugins();
-  initTracing("workers");
-  initEventLogger("workers");
+  await initTracing("workers");
+  await initEventLogger("workers");
   logger.info(`Workers version: ${serverConfig.serverVersion ?? "not set"}`);
   await prepareQueue();
 
@@ -120,27 +144,31 @@ async function main() {
   await startQueue();
 
   if (workers.some((w) => w.name === "feed")) {
-    FeedRefreshingWorker.start();
+    feedRefreshingWorker?.start();
   }
 
   if (workers.some((w) => w.name === "backup")) {
-    BackupSchedulingWorker.start();
+    backupSchedulingWorker?.start();
   }
 
   // Start import polling worker
-  let importWorker: ImportWorker | null = null;
+  let importWorker = null;
   let importWorkerPromise: Promise<void> | null = null;
   if (isWorkerEnabled("import")) {
-    importWorker = new ImportWorker();
+    importWorker = await buildImportWorker();
     importWorkerPromise = importWorker.start();
   }
 
-  await Promise.any([
+  let exitCode = 0;
+  await Promise.race([
     Promise.all([
       ...workers.map(({ worker }) => worker.run()),
       httpServer.serve(),
       ...(importWorkerPromise ? [importWorkerPromise] : []),
-    ]),
+    ]).catch((err: unknown) => {
+      exitCode = 1;
+      logger.error(`One of the workers failed, shutting down: ${err}`);
+    }),
     shutdownPromise,
   ]);
 
@@ -149,10 +177,10 @@ async function main() {
   );
 
   if (workers.some((w) => w.name === "feed")) {
-    FeedRefreshingWorker.stop();
+    feedRefreshingWorker?.stop();
   }
   if (workers.some((w) => w.name === "backup")) {
-    BackupSchedulingWorker.stop();
+    backupSchedulingWorker?.stop();
   }
   if (importWorker) {
     importWorker.stop();
@@ -163,7 +191,7 @@ async function main() {
   await httpServer.stop();
   await shutdownEventLogger();
   await shutdownTracing();
-  process.exit(0);
+  process.exit(exitCode);
 }
 
 main();

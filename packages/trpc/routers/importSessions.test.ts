@@ -1,10 +1,13 @@
 import { beforeEach, describe, expect, test } from "vitest";
 import { z } from "zod";
+import { eq } from "drizzle-orm";
 
 import {
   bookmarkLinks,
   bookmarks,
   bookmarkTexts,
+  importSessionBookmarks,
+  importSessions,
   importStagingBookmarks,
 } from "@karakeep/db/schema";
 import { BookmarkTypes } from "@karakeep/shared/types/bookmarks";
@@ -15,6 +18,7 @@ import {
 } from "@karakeep/shared/types/importSessions";
 import { zNewBookmarkListSchema } from "@karakeep/shared/types/lists";
 
+import { ImportSessionsService } from "../models/importSessions.service";
 import type { APICallerType, CustomTestContext } from "../testUtils";
 import { defaultBeforeEach } from "../testUtils";
 
@@ -27,6 +31,7 @@ describe("ImportSessions Routes", () => {
       description: "A test list for imports",
       icon: "📋",
       type: "manual",
+      locked: false,
     };
     const createdList = await api.lists.create(newListInput);
     return createdList.id;
@@ -114,6 +119,102 @@ describe("ImportSessions Routes", () => {
       failedBookmarks: 0,
       processingBookmarks: 0,
     });
+  });
+
+  test<CustomTestContext>("archives completed sessions while retaining stats", async ({
+    apiCallers,
+    db,
+  }) => {
+    const api = apiCallers[0].importSessions;
+    const session = await api.createImportSession({
+      name: "Completed Import Session",
+    });
+    const user = (await db.query.users.findFirst())!;
+    const [legacyBookmark] = await db
+      .insert(bookmarks)
+      .values({ userId: user.id, type: BookmarkTypes.TEXT })
+      .returning();
+    await db.insert(importSessionBookmarks).values({
+      importSessionId: session.id,
+      bookmarkId: legacyBookmark.id,
+    });
+
+    await db.insert(importStagingBookmarks).values([
+      {
+        importSessionId: session.id,
+        type: "text",
+        content: "Imported bookmark 1",
+        status: "completed",
+      },
+      {
+        importSessionId: session.id,
+        type: "text",
+        content: "Imported bookmark 2",
+        status: "completed",
+      },
+      {
+        importSessionId: session.id,
+        type: "text",
+        content: "Rejected bookmark",
+        status: "failed",
+      },
+    ]);
+    await db
+      .update(importSessions)
+      .set({
+        status: "completed",
+        completedAt: new Date("2026-01-01T00:00:00.000Z"),
+      })
+      .where(eq(importSessions.id, session.id));
+
+    const recentSession = await api.createImportSession({
+      name: "Recent Completed Import Session",
+    });
+    await db.insert(importStagingBookmarks).values({
+      importSessionId: recentSession.id,
+      type: "text",
+      content: "Recent imported bookmark",
+      status: "completed",
+    });
+    await db
+      .update(importSessions)
+      .set({
+        status: "completed",
+        completedAt: new Date("2026-01-02T00:00:00.000Z"),
+      })
+      .where(eq(importSessions.id, recentSession.id));
+
+    const archivedCount = await new ImportSessionsService(
+      db,
+    ).archiveCompletedSystem(new Date("2026-01-01T00:00:00.000Z"));
+
+    expect(archivedCount).toBe(1);
+    await expect(
+      db.query.importStagingBookmarks.findMany({
+        where: eq(importStagingBookmarks.importSessionId, session.id),
+      }),
+    ).resolves.toHaveLength(0);
+    await expect(
+      db.query.importSessionBookmarks.findMany({
+        where: eq(importSessionBookmarks.importSessionId, session.id),
+      }),
+    ).resolves.toHaveLength(0);
+    await expect(
+      api.getImportSessionStats({ importSessionId: session.id }),
+    ).resolves.toMatchObject({
+      status: "archived",
+      totalBookmarks: 3,
+      completedBookmarks: 2,
+      failedBookmarks: 1,
+      pendingBookmarks: 0,
+      processingBookmarks: 0,
+    });
+    await expect(
+      api.getImportSessionResults({ importSessionId: session.id }),
+    ).resolves.toMatchObject({ items: [], nextCursor: null });
+    await expect(
+      api.getImportSessionStats({ importSessionId: recentSession.id }),
+    ).resolves.toMatchObject({ status: "completed", totalBookmarks: 1 });
   });
 
   test<CustomTestContext>("stats reflect crawl and tagging status for completed staging bookmarks", async ({
@@ -345,6 +446,90 @@ describe("ImportSessions Routes", () => {
         importSessionId: session.id,
       }),
     ).rejects.toThrow("Import session not found");
+  });
+
+  test<CustomTestContext>("cannot create session with another user's root list", async ({
+    apiCallers,
+  }) => {
+    const otherUsersListId = await createTestList(apiCallers[1]);
+
+    await expect(
+      apiCallers[0].importSessions.createImportSession({
+        name: "Sneaky Session",
+        rootListId: otherUsersListId,
+      }),
+    ).rejects.toThrow("List not found");
+  });
+
+  test<CustomTestContext>("cannot create session with a nonexistent root list", async ({
+    apiCallers,
+  }) => {
+    await expect(
+      apiCallers[0].importSessions.createImportSession({
+        name: "Missing List Session",
+        rootListId: "nonexistent-list-id",
+      }),
+    ).rejects.toThrow("List not found");
+
+    await expect(
+      apiCallers[0].importSessions.createImportSession({
+        name: "Empty List Id Session",
+        rootListId: "",
+      }),
+    ).rejects.toThrow("List not found");
+  });
+
+  test<CustomTestContext>("cannot create session with a smart root list", async ({
+    apiCallers,
+  }) => {
+    const smartList = await apiCallers[0].lists.create({
+      name: "Smart List",
+      icon: "🧠",
+      type: "smart",
+      query: "#tag",
+    });
+
+    await expect(
+      apiCallers[0].importSessions.createImportSession({
+        name: "Smart List Session",
+        rootListId: smartList.id,
+      }),
+    ).rejects.toThrow("Smart lists cannot be used as an import root list");
+  });
+
+  test<CustomTestContext>("root list collaborators need edit access", async ({
+    apiCallers,
+  }) => {
+    const ownerApi = apiCallers[0];
+    const collaboratorApi = apiCallers[1];
+    const listId = await createTestList(ownerApi);
+
+    const collaboratorUser = await collaboratorApi.users.whoami();
+    const { invitationId } = await ownerApi.lists.addCollaborator({
+      listId,
+      email: collaboratorUser.email!,
+      role: "viewer",
+    });
+    await collaboratorApi.lists.acceptInvitation({ invitationId });
+
+    await expect(
+      collaboratorApi.importSessions.createImportSession({
+        name: "Viewer Session",
+        rootListId: listId,
+      }),
+    ).rejects.toThrow("User is not allowed to edit this list");
+
+    await ownerApi.lists.updateCollaboratorRole({
+      listId,
+      userId: collaboratorUser.id,
+      role: "editor",
+    });
+
+    const session = await collaboratorApi.importSessions.createImportSession({
+      name: "Editor Session",
+      rootListId: listId,
+    });
+    expect(session.id).toEqual(expect.any(String));
   });
 
   test<CustomTestContext>("cannot access other user's session", async ({

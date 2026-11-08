@@ -67,10 +67,11 @@
     "refresh": "Refresh",
     "recrawl": "Recrawl",
     "offline_copies": "Offline Copies",
-    "download_full_page_archive": "Download Full Page Archive",
     "preserve_as_pdf": "Preserve as PDF",
+    "preserve_video": "Preserve Video",
     "edit_tags": "Edit Tags",
     "add_to_list": "Add to List",
+    "select": "Select",
     "select_all": "Select All",
     "unselect_all": "Unselect All",
     "copy_link": "Copy Link",
@@ -189,7 +190,6 @@
       "align_center": "Center Align",
       "align_right": "Right Align"
     },
-    "quickly_focus": "You can quickly focus on this field by pressing ⌘ + E",
     "multiple_urls_dialog_title": "Importing URLs as separate Bookmarks?",
     "multiple_urls_dialog_desc": "The input contains multiple URLs on separate lines. Do you want to import them as separate bookmarks?",
     "import_as_text": "Import as Text Bookmark",
@@ -323,8 +323,7 @@
         "title": "Events",
         "crawled": "Crawled",
         "created": "Created",
-        "edited": "Edited",
-        "deleted": "Deleted"
+        "edited": "Edited"
       },
       "auth_token": "Auth Token",
       "delete_webhook": "Delete Webhook",
@@ -450,6 +449,10 @@
           "users": {
             "label": "Admin: users",
             "description": "Access administrative user management."
+          },
+          "subscriptions": {
+            "label": "Admin: subscriptions",
+            "description": "Manage user subscription tiers."
           }
         }
       }
@@ -458,7 +461,49 @@
       "broken_links": "Broken Links",
       "last_crawled_at": "Last Crawled At",
       "crawling_status": "Crawling Status",
-      "crawling_failed": "Crawling Failed"
+      "crawling_failed": "Crawling Failed",
+      "description": "Review links that could not be fetched, retry them or remove old bookmarks.",
+      "category_all": "Needs attention",
+      "category_blocked": "Access blocked",
+      "category_missing": "Not found",
+      "category_errors": "Other errors",
+      "category_all_hint": "Links to review",
+      "category_blocked_hint": "Restricted or rate limited",
+      "category_missing_hint": "Page missing or removed",
+      "category_errors_hint": "Server or crawl failures",
+      "blocked_hint": "A blocked request doesn't always mean a broken link. Some sites restrict automated access. Open the original page to check before deleting.",
+      "search": "Search by title or URL…",
+      "sort_recent": "Recently checked",
+      "sort_oldest": "Oldest check first",
+      "sort_domain": "Website A–Z",
+      "result_count_one": "{{count}} link to review",
+      "result_count_other": "{{count}} links to review",
+      "retry_selected": "Retry selected",
+      "empty": "No broken links found",
+      "empty_description": "None of your saved links currently have a reported crawl error.",
+      "select_visible": "Select all visible links",
+      "bookmark": "Bookmark",
+      "issue": "Issue",
+      "never_crawled": "No crawl date",
+      "issue_blocked": "Access blocked",
+      "issue_missing": "Not found",
+      "issue_server": "Server error",
+      "issue_http": "HTTP error",
+      "issue_failed": "Crawl failed",
+      "issue_blocked_hint": "The site restricted this request",
+      "issue_missing_hint": "The page may have been removed",
+      "issue_server_hint": "The site could not complete the request",
+      "issue_http_hint": "The site returned an unexpected response",
+      "issue_failed_hint": "No successful response was recorded",
+      "queued": "Queued",
+      "queued_count_one": "{{count}} link queued for another crawl.",
+      "queued_count_other": "{{count}} links queued for another crawl.",
+      "deleted_count_one": "{{count}} bookmark deleted.",
+      "deleted_count_other": "{{count}} bookmarks deleted.",
+      "action_failed": "{{count}} of {{total}} failed.",
+      "delete_title_one": "Delete {{count}} bookmark?",
+      "delete_title_other": "Delete {{count}} bookmarks?",
+      "delete_description": "This permanently deletes the selected bookmarks and their saved files, highlights and notes. This cannot be undone."
     },
     "manage_assets": {
       "manage_assets": "Manage Assets",
@@ -565,7 +610,8 @@
       },
       "activity_patterns": {
         "activity_by_hour": "Activity by Hour",
-        "activity_by_day": "Activity by Day"
+        "activity_by_day": "Activity by Day",
+        "busiest_around": "Busiest around {{hour}}"
       },
       "storage_breakdown": {
         "title": "Storage Breakdown"
@@ -616,13 +662,12 @@
       "progress": "Progress",
       "status": {
         "pending": "Pending",
-        "in_progress": "In progress",
         "completed": "Completed",
         "failed": "Failed",
-        "processing": "Processing",
         "staging": "Staging",
         "running": "Running",
-        "paused": "Paused"
+        "paused": "Paused",
+        "archived": "Archived"
       },
       "badges": {
         "pending": "{{count}} pending",
@@ -662,7 +707,8 @@
         "no_results": "No results found for this filter.",
         "view_bookmark": "View Bookmark",
         "load_more": "Load More",
-        "no_title": "No title"
+        "no_title": "No title",
+        "archived_results": "Individual bookmark results are no longer retained for archived import sessions."
       }
     },
     "backups": {
@@ -713,6 +759,19 @@
         "backup_queued": "Backup job has been queued! It will be processed shortly.",
         "backup_deleted": "Backup has been deleted!"
       }
+    },
+    "maintenance": {
+      "clear_filters": "Clear filters",
+      "clear_selection": "Clear selection",
+      "delete_selected": "Delete selected",
+      "try_again": "Try again",
+      "sort": "Sort order",
+      "no_matches": "No matches found",
+      "adjust_filters": "Try a different search or clear your filters.",
+      "select_item": "Select {{name}}",
+      "selected": "{{count}} selected",
+      "showing": "Showing {{shown}} of {{total}}",
+      "load_more": "Load more"
     }
   },
   "admin": {
@@ -725,18 +784,6 @@
     },
     "background_jobs": {
       "background_jobs": "Background Jobs",
-      "crawler_jobs": "Crawler Jobs",
-      "indexing_jobs": "Indexing Jobs",
-      "inference_jobs": "Inference Jobs",
-      "tidy_assets_jobs": "Tidy Assets Jobs",
-      "video_jobs": "Video Download Jobs",
-      "webhook_jobs": "Webhook Jobs",
-      "asset_preprocessing_jobs": "Asset Preprocessing Jobs",
-      "feed_jobs": "RSS Feed Jobs",
-      "job": "Job",
-      "queued": "Queued",
-      "pending": "Pending",
-      "failed": "Failed",
       "jobs": {
         "crawler": {
           "title": "Crawler Jobs",
@@ -750,13 +797,13 @@
           "title": "Indexing Jobs",
           "description": "Search index updates"
         },
+        "embeddings": {
+          "title": "Embedding Jobs",
+          "description": "Bookmark Vector Embedding Generation"
+        },
         "asset_preprocessing": {
           "title": "Asset Preprocessing Jobs",
           "description": "Image and document preprocessing (screenshots, text extraction, etc.)"
-        },
-        "tidy_assets": {
-          "title": "Tidy Assets Jobs",
-          "description": "Asset cleanup and storage optimization"
         },
         "video": {
           "title": "Video Download Jobs",
@@ -802,6 +849,9 @@
         "regenerate_ai_summaries_for_failed_bookmarks_only": "Regenerate AI Summaries for Failed Bookmarks Only",
         "regenerate_ai_summaries_for_all_bookmarks": "Regenerate AI Summaries for All Bookmarks",
         "reindex_all_bookmarks": "Reindex All Bookmarks",
+        "regenerate_embeddings_for_pending_bookmarks_only": "Regenerate Embeddings for Pending Bookmarks Only",
+        "regenerate_embeddings_for_failed_bookmarks_only": "Regenerate Embeddings for Failed Bookmarks Only",
+        "regenerate_embeddings_for_all_bookmarks": "Regenerate Embeddings for All Bookmarks",
         "clean_assets": "Clean Dangling Assets & Re-sync Metadata",
         "migrate_large_link_html_content": "Move Large Inline HTML Content to Assets",
         "reprocess_assets_fix_mode": "Reprocess Unprocessed Assets",
@@ -809,18 +859,6 @@
         "regenerate_ai_tags_for_pending_bookmarks_only": "Regenerate AI Tags for Pending Bookmarks Only",
         "regenerate_ai_summaries_for_pending_bookmarks_only": "Regenerate AI Summaries for Pending Bookmarks Only"
       }
-    },
-    "actions": {
-      "recrawl_failed_links_only": "Recrawl Failed Links Only",
-      "recrawl_all_links": "Recrawl All Links",
-      "without_inference": "Without Inference",
-      "regenerate_ai_tags_for_failed_bookmarks_only": "Regenerate AI Tags for Failed Bookmarks Only",
-      "regenerate_ai_tags_for_all_bookmarks": "Regenerate AI Tags for All Bookmarks",
-      "reindex_all_bookmarks": "Reindex All Bookmarks",
-      "compact_assets": "Compact Assets",
-      "reprocess_assets_fix_mode": "Reprocess Assets (Fix Mode)",
-      "regenerate_ai_summaries_for_failed_bookmarks_only": "Regenerate AI Summaries for Failed Bookmarks Only",
-      "regenerate_ai_summaries_for_all_bookmarks": "Regenerate AI Summaries for All Bookmarks"
     },
     "users_list": {
       "users_list": "Users List",
@@ -845,7 +883,8 @@
         "not_configured": "Not Configured",
         "connected": "Connected",
         "disconnected": "Disconnected"
-      }
+      },
+      "vector_store": "Vector Store"
     },
     "admin_tools": {
       "admin_tools": "Admin Tools",
@@ -866,11 +905,13 @@
       "owner_user_id": "Owner User ID",
       "tagging_status": "Tagging Status",
       "summarization_status": "Summarization Status",
+      "embedding_status": "Embedding Status",
       "crawl_status": "Crawl Status",
       "crawl_status_code": "HTTP Status Code",
       "crawled_at": "Crawled At",
       "recrawl": "Re-crawl",
       "reindex": "Re-index",
+      "regenerate_embedding": "Regenerate Embedding",
       "retag": "Re-tag",
       "resummarize": "Re-summarize",
       "bookmark_not_found": "Bookmark not found",
@@ -878,6 +919,7 @@
       "action_failed": "Action failed",
       "recrawl_queued": "Re-crawl job has been queued",
       "reindex_queued": "Re-index job has been queued",
+      "regenerate_embedding_queued": "Embedding regeneration job has been queued",
       "retag_queued": "Re-tag job has been queued",
       "resummarize_queued": "Re-summarize job has been queued",
       "view": "View",
@@ -885,8 +927,10 @@
     }
   },
   "options": {
+    "theme": "Theme",
     "dark_mode": "Dark Mode",
     "light_mode": "Light Mode",
+    "system_mode": "System Mode",
     "apps_extensions": "Apps & Extensions",
     "documentation": "Documentation",
     "follow_us_on_x": "Follow us on X"
@@ -995,6 +1039,10 @@
     "is_not_archived": "Is Not Archived",
     "has_any_tag": "Has Any Tag",
     "has_no_tags": "Has No Tag",
+    "has_notes": "Has Notes",
+    "has_no_notes": "Has No Notes",
+    "has_highlights": "Has Highlights",
+    "has_no_highlights": "Has No Highlights",
     "is_in_any_list": "Is In Any List",
     "is_not_in_any_list": "Is not In Any List",
     "created_on_or_after": "Created on or After",
@@ -1035,12 +1083,26 @@
     "is_not_broken_link": "Has Working Link",
     "feeds": "Feeds",
     "is_from_source": "Source is",
-    "is_not_from_source": "Source is not"
+    "is_not_from_source": "Source is not",
+    "mode_label": "Search mode",
+    "mode_label_description": "Choose how Karakeep finds matching bookmarks.",
+    "mode_keyword": "Keyword",
+    "mode_keyword_description": "Match exact words in titles, content, URLs, and notes. Almost instant.",
+    "mode_hybrid": "Hybrid",
+    "mode_hybrid_description": "Blend exact matches with related ideas for the best balance. Slower than keyword search.",
+    "mode_semantic": "Semantic",
+    "mode_semantic_description": "Find conceptually similar bookmarks, even without shared words. Slower than keyword search.",
+    "keyword_placeholder": "Search titles, text, URLs, and tags…",
+    "hybrid_placeholder": "Search by words or meaning…",
+    "semantic_placeholder": "Describe what you remember…"
   },
   "preview": {
     "view_original": "View Original",
     "cached_content": "Cached Content",
     "reader_view": "Reader View",
+    "page_overview": "Page Overview",
+    "try_reader_view": "Try Reader View",
+    "archived_page": "Archived Page",
     "tabs": {
       "content": "Content",
       "details": "Details"
@@ -1059,6 +1121,7 @@
       "refetch": "Re-fetch has been enqueued!",
       "full_page_archive": "Full Page Archive creation has been triggered",
       "preserve_pdf": "PDF preservation has been triggered",
+      "preserve_video": "Video download has been triggered",
       "delete_from_list": "The bookmark has been deleted from the list",
       "clipboard_copied": "Link has been added to your clipboard!",
       "updated": "The bookmark has been updated!",
@@ -1081,7 +1144,8 @@
   "dialogs": {
     "bookmarks": {
       "delete_confirmation_title": "Delete Bookmark?",
-      "delete_confirmation_description": "Are you sure you want to delete this bookmark?"
+      "delete_confirmation_description": "Are you sure you want to delete this bookmark?",
+      "bulk_delete_confirmation_description": "Are you sure you want to delete {{count}} bookmarks?"
     }
   },
   "banners": {
@@ -1167,5 +1231,28 @@
     "download": "Download",
     "close": "Close",
     "generating": "Generating..."
+  },
+  "keyboard_shortcuts": {
+    "title": "Keyboard Shortcuts",
+    "sections": {
+      "navigation": "Navigation",
+      "actions": "Actions",
+      "selection": "Selection",
+      "other": "Other"
+    },
+    "move_left": "Move left",
+    "move_down": "Move down",
+    "move_up": "Move up",
+    "move_right": "Move right",
+    "open_bookmark": "Open bookmark",
+    "clear_focus": "Clear focus / exit bulk edit",
+    "toggle_favorite": "Toggle favorite",
+    "toggle_archive": "Archive / Unarchive",
+    "delete_bookmark": "Delete bookmark",
+    "toggle_selection": "Toggle selection",
+    "select_all": "Select all",
+    "deselect_all": "Deselect all",
+    "show_help": "Show keyboard shortcuts",
+    "focus_search_alt": "Focus search"
   }
 }

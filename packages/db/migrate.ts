@@ -1,16 +1,22 @@
-import { readMigrationFiles, type MigrationMeta } from "drizzle-orm/migrator";
+// Must load before @karakeep/shared/config, which parses process.env at import time.
+import "dotenv/config";
+
+import type { MigrationMeta } from "drizzle-orm/migrator";
+import { readMigrationFiles } from "drizzle-orm/migrator";
+
+import serverConfig from "@karakeep/shared/config";
 
 import { sqlite } from "./drizzle";
 
 const LEGACY_LOCKED_LIST_MIGRATION = 1777464072036;
 
-type MigrationRow = {
+interface MigrationRow {
   created_at: number | null;
-};
+}
 
-type TableInfoRow = {
+interface TableInfoRow {
   name: string;
-};
+}
 
 function hasColumn(table: string, column: string) {
   const rows = sqlite
@@ -25,8 +31,9 @@ function getDuplicateColumnName(error: unknown) {
   }
 
   return (
-    error.message.match(/duplicate column name: ([`"\w]+)/)?.[1]?.replace(/[`"]/g, "") ??
-    null
+    error.message
+      .match(/duplicate column name: ([`"\w]+)/)?.[1]
+      ?.replace(/[`"]/g, "") ?? null
   );
 }
 
@@ -53,7 +60,9 @@ function shouldSkipLegacyLockedListColumn(
 
   if (
     duplicateColumn === "passwordHash" &&
-    /ALTER TABLE [`"]?bookmarkLists[`"]? ADD [`"]?passwordHash[`"]?/.test(statement)
+    /ALTER TABLE [`"]?bookmarkLists[`"]? ADD [`"]?passwordHash[`"]?/.test(
+      statement,
+    )
   ) {
     return hasColumn("bookmarkLists", "passwordHash");
   }
@@ -91,7 +100,9 @@ function runMigration(migration: MigrationMeta) {
     try {
       sqlite.exec(trimmedStatement);
     } catch (error) {
-      if (shouldSkipLegacyLockedListColumn(migration, trimmedStatement, error)) {
+      if (
+        shouldSkipLegacyLockedListColumn(migration, trimmedStatement, error)
+      ) {
         continue;
       }
 
@@ -106,24 +117,32 @@ function runMigration(migration: MigrationMeta) {
     .run(migration.hash, migration.folderMillis);
 }
 
-const migrations = readMigrationFiles({ migrationsFolder: "./drizzle" });
+function runMigrations() {
+  const migrations = readMigrationFiles({ migrationsFolder: "./drizzle" });
 
-ensureMigrationsTable();
+  ensureMigrationsTable();
 
-const lastMigrationCreatedAt = getLastMigrationCreatedAt();
-const pendingMigrations = migrations.filter(
-  (migration) => migration.folderMillis > lastMigrationCreatedAt,
-);
+  const lastMigrationCreatedAt = getLastMigrationCreatedAt();
+  const pendingMigrations = migrations.filter(
+    (migration) => migration.folderMillis > lastMigrationCreatedAt,
+  );
 
-if (pendingMigrations.length > 0) {
-  sqlite.exec("BEGIN");
-  try {
-    for (const migration of pendingMigrations) {
-      runMigration(migration);
+  if (pendingMigrations.length > 0) {
+    sqlite.exec("BEGIN");
+    try {
+      for (const migration of pendingMigrations) {
+        runMigration(migration);
+      }
+      sqlite.exec("COMMIT");
+    } catch (error) {
+      sqlite.exec("ROLLBACK");
+      throw error;
     }
-    sqlite.exec("COMMIT");
-  } catch (error) {
-    sqlite.exec("ROLLBACK");
-    throw error;
   }
+}
+
+if (serverConfig.degradedMode) {
+  console.log("Skipping database migrations in degraded mode");
+} else {
+  runMigrations();
 }

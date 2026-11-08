@@ -72,8 +72,5 @@ export function useCreateBookmarkWithPostHook(
     TRPCApi["bookmarks"]["createBookmark"]["mutationOptions"]
   >[0],
 ) {
-  return useCreateBookmarkWithCustomPostHook(
-    useBookmarkPostCreationHook,
-    opts,
-  );
+  return useCreateBookmarkWithCustomPostHook(useBookmarkPostCreationHook, opts);
 }

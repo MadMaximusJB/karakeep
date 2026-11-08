@@ -12,7 +12,6 @@ import { addLogFields, logEvent } from "@karakeep/shared-server";
 
 import type { AuthedContext } from "../index";
 import {
-  authedProcedure,
   createEventLogMiddleware,
   createRateLimitMiddleware,
   createScopedAuthedProcedure,
@@ -211,8 +210,7 @@ export const listsAppRouter = router({
     )
     .query(async ({ ctx }) => {
       const lists = await List.getAll(ctx);
-      const sizes = await Promise.all(lists.map((l) => l.getSize()));
-      return { stats: new Map(lists.map((l, i) => [l.id, sizes[i]])) };
+      return { stats: await List.getSizes(ctx, lists) };
     }),
 
   // Rss endpoints
@@ -266,7 +264,7 @@ export const listsAppRouter = router({
     .input(
       z.object({
         listId: z.string(),
-        email: z.string().email(),
+        email: z.string().trim().toLowerCase().email(),
         role: z.enum(["viewer", "editor"]),
       }),
     )
@@ -428,7 +426,7 @@ export const listsAppRouter = router({
       await ctx.list.leaveList();
     }),
 
-  verifyListPassword: authedProcedure
+  verifyListPassword: listsProcedure
     .input(
       z.object({
         listId: z.string(),
@@ -446,7 +444,7 @@ export const listsAppRouter = router({
       return { valid };
     }),
 
-  getWithPassword: authedProcedure
+  getWithPassword: listsProcedure
     .input(
       z.object({
         listId: z.string(),
@@ -460,7 +458,7 @@ export const listsAppRouter = router({
       return ctx.list.asZBookmarkList();
     }),
 
-  getLockedLists: authedProcedure
+  getLockedLists: listsProcedure
     .output(
       z.object({
         lists: z.array(zBookmarkListSchema),
