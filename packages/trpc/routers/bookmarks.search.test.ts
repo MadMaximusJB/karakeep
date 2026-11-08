@@ -152,6 +152,52 @@ describe("bookmark search modes", () => {
     }
   });
 
+  test<CustomTestContext>("hides bookmarks in locked lists from search results", async ({
+    apiCallers,
+  }) => {
+    const api = apiCallers[0];
+    const visible = await api.bookmarks.createBookmark({
+      type: BookmarkTypes.TEXT,
+      text: "visible result",
+    });
+    const hidden = await api.bookmarks.createBookmark({
+      type: BookmarkTypes.TEXT,
+      text: "hidden result",
+    });
+    const lockedList = await api.lists.create({
+      name: "Locked",
+      icon: "🔒",
+      type: "manual",
+      locked: true,
+      password: "secret",
+    });
+    await api.lists.addToList({
+      listId: lockedList.id,
+      bookmarkId: hidden.id,
+      password: "secret",
+    });
+
+    const hits = [
+      { id: hidden.id, score: 2 },
+      { id: visible.id, score: 1 },
+    ];
+    searchMocks.search.mockResolvedValue({
+      hits,
+      totalHits: hits.length,
+      processingTimeMs: 1,
+    });
+    mockEmbeddingInfra();
+    searchMocks.vectorSearch.mockResolvedValue({ hits });
+
+    for (const searchMode of ["fts", "semantic", "hybrid"] as const) {
+      const result = await api.bookmarks.searchBookmarks({
+        text: "result",
+        searchMode,
+      });
+      expect(result.bookmarks.map((item) => item.id)).toEqual([visible.id]);
+    }
+  });
+
   test<CustomTestContext>("defaults to full-text search", async ({
     apiCallers,
   }) => {
