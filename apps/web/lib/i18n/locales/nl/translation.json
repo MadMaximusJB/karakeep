@@ -1036,7 +1036,9 @@
     "summary_bookmark_one": "{{count}} bladwijzer",
     "summary_bookmark_other": "{{count}} bladwijzers",
     "items_count_one": "{{count}} item",
-    "items_count_other": "{{count}} items"
+    "items_count_other": "{{count}} items",
+    "archive_videos": "Video's automatisch archiveren",
+    "use_flaresolverr": "FlareSolverr gebruiken voor geblokkeerde pagina’s"
   },
   "search": {
     "full_text_search": "Volledige tekst zoeken",

@@ -848,6 +848,8 @@
     "new_nested_list": "Novi ugniježđeni popis",
     "edit_list": "Uredi popis",
     "manual_list": "Ručni popis",
+    "archive_videos": "Automatski arhiviraj videozapise",
+    "use_flaresolverr": "Koristi FlareSolverr za blokirane stranice",
     "smart_list": "Pametni popis",
     "search_query": "Upit za pretraživanje",
     "search_query_help": "Saznaj više o jeziku upita za pretraživanje.",

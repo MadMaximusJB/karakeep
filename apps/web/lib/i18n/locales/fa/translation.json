@@ -932,7 +932,9 @@
     "summary_bookmark_one": "{{count}} نشانک",
     "summary_bookmark_other": "{{count}} نشانک",
     "items_count_one": "{{count}} مورد",
-    "items_count_other": "{{count}} مورد"
+    "items_count_other": "{{count}} مورد",
+    "archive_videos": "بایگانی خودکار ویدئوها",
+    "use_flaresolverr": "استفاده از FlareSolverr برای صفحه‌های مسدودشده"
   },
   "tags": {
     "all_tags": "همهٔ برچسب‌ها",

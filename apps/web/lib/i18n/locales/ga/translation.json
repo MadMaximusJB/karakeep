@@ -783,7 +783,9 @@
     "items_count_two": "{{count}} mhír",
     "items_count_few": "{{count}} mhír",
     "items_count_many": "{{count}} mír",
-    "items_count_other": "{{count}} mír"
+    "items_count_other": "{{count}} mír",
+    "archive_videos": "Cartlannaigh físeáin go huathoibríoch",
+    "use_flaresolverr": "Úsáid FlareSolverr le haghaidh leathanaigh a bhfuil bac orthu"
   },
   "tags": {
     "unused_tags": "Clibeanna Neamhúsáidte",

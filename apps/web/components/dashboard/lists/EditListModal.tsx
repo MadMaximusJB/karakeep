@@ -39,6 +39,7 @@ import {
 } from "@/components/ui/select";
 import { toast } from "@/components/ui/sonner";
 import { Switch } from "@/components/ui/switch";
+import { useClientConfig } from "@/lib/clientConfig";
 import { useTranslation } from "@/lib/i18n/client";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { X } from "lucide-react";
@@ -88,6 +89,7 @@ export function EditListModal({
   children?: React.ReactNode;
 }) {
   const { t } = useTranslation();
+  const { flareSolverrAvailable } = useClientConfig().crawler;
   const router = useRouter();
   if (
     (userOpen !== undefined && !userSetOpen) ||
@@ -107,6 +109,9 @@ export function EditListModal({
       type: list?.type ?? prefill?.type ?? "manual",
       query: list?.query ?? prefill?.query ?? undefined,
       locked: list?.locked ?? prefill?.locked ?? false,
+      archiveVideos: list?.archiveVideos ?? prefill?.archiveVideos ?? false,
+      useFlareSolverr:
+        list?.useFlareSolverr ?? prefill?.useFlareSolverr ?? false,
       password: undefined,
     },
   });
@@ -124,6 +129,9 @@ export function EditListModal({
       type: list?.type ?? prefill?.type ?? "manual",
       query: list?.query ?? prefill?.query ?? undefined,
       locked: list?.locked ?? prefill?.locked ?? false,
+      archiveVideos: list?.archiveVideos ?? prefill?.archiveVideos ?? false,
+      useFlareSolverr:
+        list?.useFlareSolverr ?? prefill?.useFlareSolverr ?? false,
       password: undefined,
     });
   }, [open]);
@@ -461,6 +469,42 @@ export function EditListModal({
                   );
                 }}
               />
+            )}
+            {listType === "manual" && (
+              <div className="space-y-3 py-4">
+                <FormField
+                  control={form.control}
+                  name="archiveVideos"
+                  render={({ field }) => (
+                    <FormItem className="flex items-center justify-between space-y-0">
+                      <FormLabel>{t("lists.archive_videos")}</FormLabel>
+                      <FormControl>
+                        <Switch
+                          checked={field.value ?? false}
+                          onCheckedChange={field.onChange}
+                        />
+                      </FormControl>
+                    </FormItem>
+                  )}
+                />
+                {flareSolverrAvailable && (
+                  <FormField
+                    control={form.control}
+                    name="useFlareSolverr"
+                    render={({ field }) => (
+                      <FormItem className="flex items-center justify-between space-y-0">
+                        <FormLabel>{t("lists.use_flaresolverr")}</FormLabel>
+                        <FormControl>
+                          <Switch
+                            checked={field.value ?? false}
+                            onCheckedChange={field.onChange}
+                          />
+                        </FormControl>
+                      </FormItem>
+                    )}
+                  />
+                )}
+              </div>
             )}
             <DialogFooter className="sm:justify-end">
               <DialogClose asChild>

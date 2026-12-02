@@ -844,6 +844,8 @@
     "smart_list": "Smart lista",
     "list_type": "Listtyp",
     "manual_list": "Manuell lista",
+    "archive_videos": "Arkivera videor automatiskt",
+    "use_flaresolverr": "Använd FlareSolverr för blockerade sidor",
     "parent_list": "Föräldralista",
     "no_parent": "Ingen förälder",
     "search_query": "Sökfråga",

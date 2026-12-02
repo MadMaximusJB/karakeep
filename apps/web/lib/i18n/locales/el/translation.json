@@ -932,7 +932,9 @@
     "summary_bookmark_one": "{{count}} σελιδοδείκτης",
     "summary_bookmark_other": "{{count}} σελιδοδείκτες",
     "items_count_one": "{{count}} στοιχείο",
-    "items_count_other": "{{count}} στοιχεία"
+    "items_count_other": "{{count}} στοιχεία",
+    "archive_videos": "Αυτόματη αρχειοθέτηση βίντεο",
+    "use_flaresolverr": "Χρήση του FlareSolverr για αποκλεισμένες σελίδες"
   },
   "tags": {
     "all_tags": "Όλες οι Ετικέτες",

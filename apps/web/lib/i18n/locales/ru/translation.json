@@ -146,7 +146,9 @@
     "items_count_one": "{{count}} элемент",
     "items_count_few": "{{count}} элемента",
     "items_count_many": "{{count}} элементов",
-    "items_count_other": "{{count}} элемента"
+    "items_count_other": "{{count}} элемента",
+    "archive_videos": "Автоматически архивировать видео",
+    "use_flaresolverr": "Использовать FlareSolverr для заблокированных страниц"
   },
   "settings": {
     "user_settings": "Настройки пользователя",

@@ -960,7 +960,9 @@
     "items_count_two": "عنصران",
     "items_count_few": "{{count}} عناصر",
     "items_count_many": "{{count}} عنصرًا",
-    "items_count_other": "{{count}} عنصر"
+    "items_count_other": "{{count}} عنصر",
+    "archive_videos": "أرشفة مقاطع الفيديو تلقائيًا",
+    "use_flaresolverr": "استخدام FlareSolverr للصفحات المحجوبة"
   },
   "tags": {
     "all_tags": "جميع الوسوم",

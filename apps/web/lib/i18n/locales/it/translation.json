@@ -994,7 +994,9 @@
     "summary_bookmark_other": "{{count}} segnalibri",
     "items_count_one": "{{count}} elemento",
     "items_count_many": "{{count}} elementi",
-    "items_count_other": "{{count}} elementi"
+    "items_count_other": "{{count}} elementi",
+    "archive_videos": "Archivia automaticamente i video",
+    "use_flaresolverr": "Usa FlareSolverr per le pagine bloccate"
   },
   "tags": {
     "your_tags": "I tuoi tag",

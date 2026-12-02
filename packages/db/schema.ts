@@ -568,6 +568,12 @@ export const bookmarkLists = sqliteTable(
     public: integer("public", { mode: "boolean" }).notNull().default(false),
     // Password protection for locked lists
     locked: integer("locked", { mode: "boolean" }).notNull().default(false),
+    archiveVideos: integer("archiveVideos", { mode: "boolean" })
+      .notNull()
+      .default(false),
+    useFlareSolverr: integer("useFlareSolverr", { mode: "boolean" })
+      .notNull()
+      .default(false),
     passwordHash: text("passwordHash"),
   },
   (bl) => [

@@ -995,7 +995,9 @@
     "summary_bookmark_one": "{{count}} marcador",
     "summary_bookmark_other": "{{count}} marcadores",
     "items_count_one": "{{count}} elemento",
-    "items_count_other": "{{count}} elementos"
+    "items_count_other": "{{count}} elementos",
+    "archive_videos": "Arquivar vídeos automaticamente",
+    "use_flaresolverr": "Usar FlareSolverr para páxinas bloqueadas"
   },
   "preview": {
     "view_original": "Ver orixinal",

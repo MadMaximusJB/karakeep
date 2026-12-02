@@ -1127,7 +1127,9 @@
     "summary_bookmark_one": "{{count}} 북마크",
     "summary_bookmark_other": "{{count}} 북마크",
     "items_count_one": "{{count}}개의 항목",
-    "items_count_other": "{{count}}개의 항목"
+    "items_count_other": "{{count}}개의 항목",
+    "archive_videos": "동영상 자동 보존",
+    "use_flaresolverr": "차단된 페이지에 FlareSolverr 사용"
   },
   "options": {
     "theme": "테마",

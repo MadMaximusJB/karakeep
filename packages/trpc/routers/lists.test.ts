@@ -61,6 +61,8 @@ describe("Lists Routes", () => {
       description: newListInput.description,
       icon: newListInput.icon,
       type: newListInput.type,
+      archiveVideos: false,
+      useFlareSolverr: false,
     });
 
     const lists = await api.list();
@@ -87,6 +89,8 @@ describe("Lists Routes", () => {
       listId: createdList.id,
       name: "Updated List",
       description: "Updated description",
+      archiveVideos: true,
+      useFlareSolverr: true,
       icon: "⭐️",
     };
     const updatedList = await api.edit(updatedListInput);
@@ -99,7 +103,20 @@ describe("Lists Routes", () => {
     const lists = await api.list();
     const listFromList = lists.lists.find((l) => l.id === createdList.id);
     expect(listFromList).toBeDefined();
-    expect(listFromList?.name).toEqual(updatedListInput.name);
+    expect(listFromList).toMatchObject({
+      name: updatedListInput.name,
+      archiveVideos: true,
+      useFlareSolverr: true,
+    });
+    const disabled = await api.edit({
+      listId: createdList.id,
+      archiveVideos: false,
+      useFlareSolverr: false,
+    });
+    expect(disabled).toMatchObject({
+      archiveVideos: false,
+      useFlareSolverr: false,
+    });
 
     // Test editing a non-existent list
     await expect(() =>

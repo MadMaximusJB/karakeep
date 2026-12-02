@@ -1064,7 +1064,9 @@
     "items_count_one": "{{count}} element",
     "items_count_few": "{{count}} elementy",
     "items_count_many": "{{count}} elementów",
-    "items_count_other": "{{count}} elementu"
+    "items_count_other": "{{count}} elementu",
+    "archive_videos": "Automatycznie archiwizuj wideo",
+    "use_flaresolverr": "Używaj FlareSolverr dla zablokowanych stron"
   },
   "preview": {
     "view_original": "Zobacz oryginał",

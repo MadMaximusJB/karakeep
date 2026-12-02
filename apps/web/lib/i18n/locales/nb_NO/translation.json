@@ -923,7 +923,9 @@
     "summary_bookmark_one": "{{count}} bokmerke",
     "summary_bookmark_other": "{{count}} bokmerker",
     "items_count_one": "{{count}} element",
-    "items_count_other": "{{count}} elementer"
+    "items_count_other": "{{count}} elementer",
+    "archive_videos": "Arkiver videoer automatisk",
+    "use_flaresolverr": "Bruk FlareSolverr for blokkerte sider"
   },
   "tags": {
     "all_tags": "Alle tagger",

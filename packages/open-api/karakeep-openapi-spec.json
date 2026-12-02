@@ -630,6 +630,12 @@
           },
           "locked": {
             "type": "boolean"
+          },
+          "archiveVideos": {
+            "type": "boolean"
+          },
+          "useFlareSolverr": {
+            "type": "boolean"
           }
         },
         "required": [
@@ -2646,6 +2652,12 @@
                     "type": "boolean",
                     "default": false
                   },
+                  "archiveVideos": {
+                    "type": "boolean"
+                  },
+                  "useFlareSolverr": {
+                    "type": "boolean"
+                  },
                   "password": {
                     "type": "string",
                     "minLength": 1
@@ -2840,6 +2852,12 @@
                     "type": "boolean"
                   },
                   "locked": {
+                    "type": "boolean"
+                  },
+                  "archiveVideos": {
+                    "type": "boolean"
+                  },
+                  "useFlareSolverr": {
                     "type": "boolean"
                   },
                   "password": {

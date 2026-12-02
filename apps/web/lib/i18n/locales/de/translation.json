@@ -929,7 +929,9 @@
     "summary_bookmark_one": "{{count}} Lesezeichen",
     "summary_bookmark_other": "{{count}} Lesezeichen",
     "items_count_one": "{{count}} Element",
-    "items_count_other": "{{count}} Elemente"
+    "items_count_other": "{{count}} Elemente",
+    "archive_videos": "Videos automatisch archivieren",
+    "use_flaresolverr": "FlareSolverr für blockierte Seiten verwenden"
   },
   "tags": {
     "all_tags": "Alle Tags",

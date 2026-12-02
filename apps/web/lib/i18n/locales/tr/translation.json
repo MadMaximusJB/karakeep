@@ -845,6 +845,8 @@
     "no_parent": "Üst Öğe Yok",
     "list_type": "Liste Türü",
     "manual_list": "Manuel Liste",
+    "archive_videos": "Videoları otomatik olarak arşivle",
+    "use_flaresolverr": "Engellenen sayfalar için FlareSolverr kullan",
     "smart_list": "Akıllı Liste",
     "search_query": "Arama Sorgusu",
     "search_query_help": "Arama sorgu dili hakkında daha fazla bilgi edinin.",

@@ -939,7 +939,9 @@
     "summary_bookmark_other": "{{count}} favoritos",
     "items_count_one": "{{count}} item",
     "items_count_many": "{{count}} itens",
-    "items_count_other": "{{count}} itens"
+    "items_count_other": "{{count}} itens",
+    "archive_videos": "Arquivar vídeos automaticamente",
+    "use_flaresolverr": "Usar o FlareSolverr para páginas bloqueadas"
   },
   "tags": {
     "all_tags": "Todas Tags",

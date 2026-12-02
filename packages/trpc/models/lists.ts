@@ -7,6 +7,7 @@ import { z } from "zod";
 
 import { KarakeepDBTransaction, SqliteError } from "@karakeep/db";
 import {
+  bookmarkLinks,
   bookmarkLists,
   bookmarks,
   bookmarksInLists,
@@ -14,6 +15,8 @@ import {
   ruleEngineRulesTable,
   users,
 } from "@karakeep/db/schema";
+import { VideoWorkerQueue } from "@karakeep/shared-server";
+import logger from "@karakeep/shared/logger";
 import { parseSearchQuery } from "@karakeep/shared/searchQueryParser";
 import { ZSortOrder } from "@karakeep/shared/types/bookmarks";
 import {
@@ -335,6 +338,10 @@ export abstract class List {
             type: input.type,
             query: input.query,
             locked: input.locked ?? false,
+            archiveVideos:
+              input.type === "manual" && input.archiveVideos === true,
+            useFlareSolverr:
+              input.type === "manual" && input.useFlareSolverr === true,
             passwordHash,
           })
           .returning()
@@ -776,6 +783,10 @@ export abstract class List {
             query: input.query,
             public: input.public,
             locked: input.locked,
+            archiveVideos:
+              this.type === "manual" ? input.archiveVideos : undefined,
+            useFlareSolverr:
+              this.type === "manual" ? input.useFlareSolverr : undefined,
             ...(passwordHash !== undefined ? { passwordHash } : {}),
           })
           .where(
@@ -1250,6 +1261,26 @@ export class ManualList extends List {
           undefined,
           this.ctx.db,
         );
+        if (this.list.archiveVideos && bookmark.userId === this.list.userId) {
+          const link = await this.ctx.db.query.bookmarkLinks.findFirst({
+            where: eq(bookmarkLinks.id, bookmarkId),
+            columns: { url: true, crawledAt: true },
+          });
+          // If crawling is still pending, the crawler schedules the job.
+          if (link?.crawledAt) {
+            await VideoWorkerQueue.enqueue(
+              { bookmarkId, url: link.url },
+              {
+                groupId: bookmark.userId,
+                idempotencyKey: `auto-video:${bookmarkId}`,
+              },
+            ).catch((error) => {
+              logger.error(
+                `Failed to queue automatic video download for ${bookmarkId}: ${error}`,
+              );
+            });
+          }
+        }
       }
     } catch (e) {
       if (e instanceof SqliteError) {

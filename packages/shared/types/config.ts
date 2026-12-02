@@ -36,6 +36,7 @@ export const zClientConfigSchema = z.object({
   }),
   crawler: z.object({
     videoDownloadOnDemand: z.boolean(),
+    flareSolverrAvailable: z.boolean().optional(),
   }),
   revenueCat: z.object({
     isConfigured: z.boolean(),

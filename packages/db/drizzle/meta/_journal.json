@@ -687,6 +687,13 @@
       "when": 1777464072036,
       "tag": "0097_locked_lists",
       "breakpoints": true
+    },
+    {
+      "idx": 98,
+      "version": "6",
+      "when": 1796254130528,
+      "tag": "0098_per_list_crawl_settings",
+      "breakpoints": true
     }
   ]
 }

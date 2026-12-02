@@ -27,6 +27,8 @@ export const zNewBookmarkListSchema = z
     query: z.string().min(1).optional(),
     parentId: z.string().nullish(),
     locked: z.boolean().optional().default(false),
+    archiveVideos: z.boolean().optional(),
+    useFlareSolverr: z.boolean().optional(),
     password: z.string().min(1).optional(),
   })
   .refine((val) => val.type === "smart" || !val.query, {
@@ -66,6 +68,8 @@ export const zBookmarkListSchema = z.object({
   hasCollaborators: z.boolean(),
   userRole: z.enum(["owner", "editor", "viewer", "public"]),
   locked: z.boolean(),
+  archiveVideos: z.boolean().optional(),
+  useFlareSolverr: z.boolean().optional(),
 });
 
 export type ZBookmarkList = z.infer<typeof zBookmarkListSchema>;
@@ -93,6 +97,8 @@ export const zEditBookmarkListSchema = z.object({
   query: z.string().min(1).optional(),
   public: z.boolean().optional(),
   locked: z.boolean().optional(),
+  archiveVideos: z.boolean().optional(),
+  useFlareSolverr: z.boolean().optional(),
   password: z.string().min(1).optional(),
 });
 

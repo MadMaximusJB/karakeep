@@ -1030,7 +1030,9 @@
     "summary_bookmark_one": "{{count}} bookmark",
     "summary_bookmark_other": "{{count}} bookmarks",
     "items_count_one": "{{count}} item",
-    "items_count_other": "{{count}} items"
+    "items_count_other": "{{count}} items",
+    "archive_videos": "Automatically archive videos",
+    "use_flaresolverr": "Use FlareSolverr for blocked pages"
   },
   "search": {
     "is_favorited": "Is Favorited",

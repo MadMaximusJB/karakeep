@@ -1,7 +1,13 @@
-import { eq } from "drizzle-orm";
+import { and, eq } from "drizzle-orm";
 
 import { db, KarakeepDBTransaction } from "@karakeep/db";
-import { assets, AssetTypes, bookmarks } from "@karakeep/db/schema";
+import {
+  assets,
+  AssetTypes,
+  bookmarkLists,
+  bookmarks,
+  bookmarksInLists,
+} from "@karakeep/db/schema";
 
 type DBAssetType = typeof assets.$inferInsert;
 export function updateAsset(
@@ -55,4 +61,24 @@ export async function getBookmarkDetails(bookmarkId: string) {
       (a) => a.assetType == AssetTypes.LINK_HTML_CONTENT,
     )?.id,
   };
+}
+
+export async function hasEnabledListSetting(
+  bookmarkId: string,
+  userId: string,
+  setting: "archiveVideos" | "useFlareSolverr",
+): Promise<boolean> {
+  const [list] = await db
+    .select({ id: bookmarkLists.id })
+    .from(bookmarksInLists)
+    .innerJoin(bookmarkLists, eq(bookmarkLists.id, bookmarksInLists.listId))
+    .where(
+      and(
+        eq(bookmarksInLists.bookmarkId, bookmarkId),
+        eq(bookmarkLists.userId, userId),
+        eq(bookmarkLists[setting], true),
+      ),
+    )
+    .limit(1);
+  return !!list;
 }

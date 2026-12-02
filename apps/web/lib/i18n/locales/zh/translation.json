@@ -843,6 +843,8 @@
     "parent_list": "父级列表",
     "list_type": "列表类型",
     "manual_list": "手动列表",
+    "archive_videos": "自动存档视频",
+    "use_flaresolverr": "对被拦截的页面使用 FlareSolverr",
     "smart_list": "智能列表",
     "search_query": "搜索查询",
     "edit_list": "修改列表",

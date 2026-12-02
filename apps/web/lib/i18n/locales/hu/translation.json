@@ -884,7 +884,9 @@
     "summary_bookmark_one": "{{count}} könyvjelző",
     "summary_bookmark_other": "{{count}} könyvjelző",
     "items_count_one": "{{count}} elem",
-    "items_count_other": "{{count}} elem"
+    "items_count_other": "{{count}} elem",
+    "archive_videos": "Videók automatikus megőrzése",
+    "use_flaresolverr": "FlareSolverr használata blokkolt oldalakhoz"
   },
   "admin": {
     "background_jobs": {

@@ -13,12 +13,14 @@ import { promises as fs } from "fs";
 import * as fsSync from "fs";
 import * as path from "node:path";
 import * as os from "os";
-import { Transform } from "stream";
+import { Readable, Transform } from "stream";
 import { pipeline } from "stream/promises";
 import { dataUriToBuffer } from "data-uri-to-buffer";
 import type { MimeBuffer } from "data-uri-to-buffer";
 import { and, eq, sql } from "drizzle-orm";
 import { execa } from "execa";
+import fetch from "node-fetch";
+import { z } from "zod";
 // patchright is a drop-in Playwright fork that drives Chrome without enabling
 // the CDP Runtime domain, the most widely checked automation signal.
 import {
@@ -99,7 +101,11 @@ import {
   timeoutRejectRace,
 } from "../utils";
 import { withWorkerEventLog, withWorkerTracing } from "../workerTracing";
-import { getBookmarkDetails, updateAsset } from "../workerUtils";
+import {
+  getBookmarkDetails,
+  hasEnabledListSetting,
+  updateAsset,
+} from "../workerUtils";
 import {
   installAutoconsent,
   waitForPageLoadAndAutoconsent,
@@ -951,7 +957,17 @@ const crawlAndParseUrl = traced(
         url,
       };
     } else {
-      result = await crawlPage(ctx, forceStorePdf);
+      const crawled = await crawlPage(ctx, forceStorePdf);
+      result = crawled;
+      const endpoint = serverConfig.crawler.flareSolverrUrl;
+      if (
+        endpoint &&
+        isBlockedPage(crawled) &&
+        (await hasEnabledListSetting(bookmarkId, userId, "useFlareSolverr"))
+      ) {
+        result =
+          (await crawlWithFlareSolverr(ctx, crawled.url, endpoint)) ?? crawled;
+      }
     }
     abortSignal.throwIfAborted();
 
@@ -1224,6 +1240,85 @@ interface CrawlPageResult {
   pdf: Buffer | undefined;
   statusCode: number;
   url: string;
+}
+
+function isBlockedPage({ statusCode, htmlContent }: CrawlPageResult): boolean {
+  return (
+    statusCode === 403 ||
+    statusCode === 429 ||
+    statusCode === 503 ||
+    isLikelyChallengePage({
+      title: /<title[^>]*>([^<]*)<\/title>/i.exec(htmlContent)?.[1],
+      htmlContent,
+    })
+  );
+}
+
+const flareSolverrResponseSchema = z.object({
+  status: z.literal("ok"),
+  solution: z.object({
+    url: z.url(),
+    status: z.number().int().min(200).max(299),
+    response: z.string().min(1),
+  }),
+});
+
+async function crawlWithFlareSolverr(
+  ctx: CrawlContext,
+  url: string,
+  endpoint: string,
+): Promise<CrawlPageResult | undefined> {
+  const { abortSignal, log } = ctx;
+  try {
+    // FlareSolverr makes its own requests. Its network must enforce egress
+    // rules for redirects and subresources as well as the initial navigation.
+    const target = await validateUrl(url, false);
+    if (!target.ok) {
+      return;
+    }
+    const maxTimeout = serverConfig.crawler.navigateTimeoutSec * 1000;
+    const response = await fetch(endpoint, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        cmd: "request.get",
+        url: target.url.href,
+        maxTimeout,
+      }),
+      redirect: "error",
+      signal: AbortSignal.any([abortSignal, AbortSignal.timeout(maxTimeout)]),
+      size: 10 * 1024 * 1024,
+    });
+    if (!response.ok) {
+      const body: unknown = response.body;
+      if (body instanceof Readable) {
+        body.destroy();
+      }
+      log.info(`FlareSolverr returned HTTP ${response.status}`);
+      return;
+    }
+    const { solution } = flareSolverrResponseSchema.parse(
+      await response.json(),
+    );
+    const finalUrl = await validateUrl(solution.url, false);
+    if (!finalUrl.ok) {
+      return;
+    }
+
+    const result = {
+      htmlContent: solution.response,
+      screenshot: undefined,
+      pdf: undefined,
+      statusCode: solution.status,
+      url: finalUrl.url.href,
+    };
+    if (!isBlockedPage(result)) {
+      return result;
+    }
+  } catch {
+    abortSignal.throwIfAborted();
+    log.info("FlareSolverr could not retrieve the page");
+  }
 }
 
 // Exported for the adhoc crawl CLI (scripts/crawlAdhoc.ts).
@@ -1807,14 +1902,17 @@ async function enqueuePostCrawlJobs(
   // Update the search index
   await triggerSearchReindex(bookmarkId, enqueueOpts);
 
-  if (serverConfig.crawler.downloadVideo) {
+  if (
+    serverConfig.crawler.downloadVideo ||
+    (await hasEnabledListSetting(bookmarkId, userId, "archiveVideos"))
+  ) {
     // Trigger a potential download of a video from the URL
     await VideoWorkerQueue.enqueue(
       {
         bookmarkId,
         url,
       },
-      enqueueOpts,
+      { ...enqueueOpts, idempotencyKey: `auto-video:${bookmarkId}` },
     );
   }
 

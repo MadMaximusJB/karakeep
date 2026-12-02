@@ -935,6 +935,8 @@
     "search_query": "Iskalna poizvedba",
     "all_lists": "Vsi seznami",
     "manual_list": "Ročni seznam",
+    "archive_videos": "Samodejno arhiviraj videoposnetke",
+    "use_flaresolverr": "Uporabi FlareSolverr za blokirane strani",
     "new_list": "Nov seznam",
     "favourites": "Priljubljene",
     "parent_list": "Seznam staršev",

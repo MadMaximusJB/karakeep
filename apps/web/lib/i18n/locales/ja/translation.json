@@ -916,7 +916,9 @@
     "summary_bookmark_one": "{{count}} ブックマーク",
     "summary_bookmark_other": "{{count}} ブックマーク",
     "items_count_one": "{{count}} 個のアイテム",
-    "items_count_other": "{{count}} 個のアイテム"
+    "items_count_other": "{{count}} 個のアイテム",
+    "archive_videos": "動画を自動で保存",
+    "use_flaresolverr": "ブロックされたページに FlareSolverr を使う"
   },
   "options": {
     "theme": "テーマ",

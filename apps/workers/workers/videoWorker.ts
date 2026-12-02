@@ -28,7 +28,11 @@ import {
   selectRunProxies,
 } from "../network";
 import { withWorkerEventLog, withWorkerTracing } from "../workerTracing";
-import { getBookmarkDetails, updateAsset } from "../workerUtils";
+import {
+  getBookmarkDetails,
+  hasEnabledListSetting,
+  updateAsset,
+} from "../workerUtils";
 
 const TMP_FOLDER = path.join(os.tmpdir(), "video_downloads");
 
@@ -85,7 +89,9 @@ function prepareYtDlpArguments(
   if (serverConfig.crawler.maxVideoDownloadSize > 0) {
     ytDlpArguments.push(
       "-f",
-      `best[filesize<${serverConfig.crawler.maxVideoDownloadSize}M]`,
+      `best[filesize<=?${serverConfig.crawler.maxVideoDownloadSize}M]`,
+      "--max-filesize",
+      `${serverConfig.crawler.maxVideoDownloadSize}M`,
     );
   }
 
@@ -111,7 +117,9 @@ async function runWorker(job: DequeuedJob<ZVideoRequest>) {
 
   const downloadEnabled = onDemand
     ? serverConfig.crawler.downloadVideoOnDemand
-    : serverConfig.crawler.downloadVideo;
+    : serverConfig.crawler.downloadVideo ||
+      (!oldVideoAssetId &&
+        (await hasEnabledListSetting(bookmarkId, userId, "archiveVideos")));
   if (!downloadEnabled) {
     logger.info(
       `[VideoCrawler][${jobId}] Skipping video download from "${url}", because it is disabled in the config.`,
@@ -192,6 +200,14 @@ async function runWorker(job: DequeuedJob<ZVideoRequest>) {
   // Get file size and check quota before saving
   const stats = await fs.promises.stat(assetPath);
   const fileSize = stats.size;
+  const maxSizeMb = serverConfig.crawler.maxVideoDownloadSize;
+  if (maxSizeMb > 0 && fileSize > maxSizeMb * 1024 * 1024) {
+    logger.info(
+      `[VideoCrawler][${jobId}] Downloaded video exceeds the size limit`,
+    );
+    await deleteLeftOverAssetFile(jobId, videoAssetId);
+    return;
+  }
 
   try {
     const quotaApproved = await QuotaService.checkStorageQuota(

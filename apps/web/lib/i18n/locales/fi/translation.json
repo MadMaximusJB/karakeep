@@ -847,6 +847,8 @@
     "no_parent": "Ei ylälistaa",
     "list_type": "Listan tyyppi",
     "manual_list": "Manuaalinen lista",
+    "archive_videos": "Arkistoi videot automaattisesti",
+    "use_flaresolverr": "Käytä FlareSolverria estetyille sivuille",
     "smart_list": "Älykäs lista",
     "search_query": "Hakukysely",
     "search_query_help": "Lue lisää hakukielen syntaksista.",

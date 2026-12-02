@@ -951,7 +951,9 @@
     "summary_bookmark_other": "{{count}} סימניות",
     "items_count_one": "פריט אחד",
     "items_count_two": "{{count}} פריטים",
-    "items_count_other": "{{count}} פריטים"
+    "items_count_other": "{{count}} פריטים",
+    "archive_videos": "שמירה אוטומטית של סרטונים בארכיון",
+    "use_flaresolverr": "שימוש ב־FlareSolverr לדפים חסומים"
   },
   "tags": {
     "all_tags": "כל התגיות",

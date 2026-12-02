@@ -117,6 +117,7 @@ const allEnv = z.object({
   CRAWLER_HEADLESS_BROWSER: stringBool("true"),
   BROWSER_WEB_URL: z.string().optional(),
   BROWSER_WEBSOCKET_URL: z.string().optional(),
+  CRAWLER_FLARESOLVERR_URL: z.url({ protocol: /^https?$/ }).optional(),
   BROWSER_CONNECT_ONDEMAND: stringBool("false"),
   BROWSER_COOKIE_PATH: z.string().optional(),
   CRAWLER_JOB_TIMEOUT_SEC: z.coerce.number().default(60),
@@ -442,6 +443,7 @@ const serverConfigSchema = allEnv.transform((val, ctx) => {
       headlessBrowser: val.CRAWLER_HEADLESS_BROWSER,
       browserWebUrl: val.BROWSER_WEB_URL,
       browserWebSocketUrl: val.BROWSER_WEBSOCKET_URL,
+      flareSolverrUrl: val.CRAWLER_FLARESOLVERR_URL,
       browserConnectOnDemand: val.BROWSER_CONNECT_ONDEMAND,
       browserCookiePath: val.BROWSER_COOKIE_PATH,
       jobTimeoutSec: val.CRAWLER_JOB_TIMEOUT_SEC,
@@ -697,6 +699,7 @@ export const clientConfig = {
   },
   crawler: {
     videoDownloadOnDemand: serverConfig.crawler.downloadVideoOnDemand,
+    flareSolverrAvailable: !!serverConfig.crawler.flareSolverrUrl,
   },
   revenueCat: {
     isConfigured: serverConfig.revenueCat.isConfigured,

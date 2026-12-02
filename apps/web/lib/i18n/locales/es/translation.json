@@ -936,7 +936,9 @@
     "summary_bookmark_other": "{{count}} marcadores",
     "items_count_one": "{{count}} elemento",
     "items_count_many": "{{count}} elementos",
-    "items_count_other": "{{count}} elementos"
+    "items_count_other": "{{count}} elementos",
+    "archive_videos": "Archivar vídeos automáticamente",
+    "use_flaresolverr": "Usar FlareSolverr para páginas bloqueadas"
   },
   "tags": {
     "all_tags": "Todas las etiquetas",

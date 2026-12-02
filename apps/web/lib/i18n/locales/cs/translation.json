@@ -776,7 +776,9 @@
     "items_count_one": "{{count}} položka",
     "items_count_few": "{{count}} položky",
     "items_count_many": "{{count}} položky",
-    "items_count_other": "{{count}} položek"
+    "items_count_other": "{{count}} položek",
+    "archive_videos": "Automaticky archivovat videa",
+    "use_flaresolverr": "Používat FlareSolverr pro blokované stránky"
   },
   "tags": {
     "unused_tags": "Nepoužité tagy",

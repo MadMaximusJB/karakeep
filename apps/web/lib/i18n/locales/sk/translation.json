@@ -111,6 +111,8 @@
     "parent_list": "Nadradený zoznam",
     "list_type": "Typ zoznamu",
     "manual_list": "Manuálny zoznam",
+    "archive_videos": "Automaticky archivovať videá",
+    "use_flaresolverr": "Použiť FlareSolverr pre zablokované stránky",
     "smart_list": "Automatický zoznam",
     "search_query": "Vyhľadávací reťazec",
     "no_parent": "Žiadny nadradený zoznam",

@@ -840,6 +840,8 @@
     "no_parent": "無上層",
     "list_type": "清單類型",
     "manual_list": "手動清單",
+    "archive_videos": "自動封存影片",
+    "use_flaresolverr": "對遭封鎖的頁面使用 FlareSolverr",
     "smart_list": "智慧清單",
     "search_query": "搜尋查詢",
     "parent_list": "上層清單",

@@ -28,6 +28,7 @@ export const DEFAULT_CLIENT_CONFIG: ZClientConfig = {
   },
   crawler: {
     videoDownloadOnDemand: false,
+    flareSolverrAvailable: false,
   },
   revenueCat: {
     isConfigured: false,

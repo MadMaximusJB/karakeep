@@ -860,6 +860,8 @@
     "report_a_problem": "Report a Problem"
   },
   "lists": {
+    "archive_videos": "Automatically archive videos",
+    "use_flaresolverr": "Use FlareSolverr for blocked pages",
     "all_lists": "All Lists",
     "favourites": "Favourites",
     "shared": "Shared",

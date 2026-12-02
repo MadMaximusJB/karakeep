@@ -951,7 +951,9 @@
     "summary_bookmark_other": "{{count}} semne de carte",
     "items_count_one": "{{count}} element",
     "items_count_few": "{{count}} elemente",
-    "items_count_other": "{{count}} elemente"
+    "items_count_other": "{{count}} elemente",
+    "archive_videos": "Arhivează automat videoclipurile",
+    "use_flaresolverr": "Folosește FlareSolverr pentru paginile blocate"
   },
   "tags": {
     "all_tags": "Toate etichetele",

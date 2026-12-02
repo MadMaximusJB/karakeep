@@ -1017,7 +1017,9 @@
     "summary_bookmark_one": "{{count}} bogmærke",
     "summary_bookmark_other": "{{count}} bogmærker",
     "items_count_one": "{{count}} element",
-    "items_count_other": "{{count}} elementer"
+    "items_count_other": "{{count}} elementer",
+    "archive_videos": "Arkivér videoer automatisk",
+    "use_flaresolverr": "Brug FlareSolverr til blokerede sider"
   },
   "preview": {
     "view_original": "Se original",
