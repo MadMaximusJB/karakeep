@@ -12,10 +12,8 @@ import type { ZBookmarkTypeLink } from "@karakeep/shared/types/bookmarks";
 import {
   getBookmarkLinkImageUrl,
   getBookmarkTitle,
-  getBookmarkVideoPosterUrl,
   getSourceUrl,
   isBookmarkStillCrawling,
-  isVideoCenteredLink,
 } from "@karakeep/shared/utils/bookmarkUtils";
 
 import { BookmarkLayoutAdaptingCard } from "./BookmarkLayoutAdaptingCard";
@@ -104,7 +102,9 @@ function LinkVideo({
   const [playingAssetId, setPlayingAssetId] = useState<string>();
   const link = bookmark.content;
   const assetId = link.videoAssetId;
-  const poster = getBookmarkVideoPosterUrl(link);
+  const poster = link.videoPosterAssetId
+    ? `/api/assets/${link.videoPosterAssetId}`
+    : undefined;
   const title = getBookmarkTitle(bookmark) ?? t("common.video");
 
   if (assetId && playingAssetId === assetId) {
@@ -158,7 +158,7 @@ export default function LinkCard({
       bookmark={bookmarkLink}
       wrapTags={false}
       image={(_layout, className) =>
-        isVideoCenteredLink(bookmarkLink.content) ? (
+        bookmarkLink.content.videoAssetId ? (
           <LinkVideo className={className} bookmark={bookmarkLink} />
         ) : (
           <LinkImage className={className} bookmark={bookmarkLink} />

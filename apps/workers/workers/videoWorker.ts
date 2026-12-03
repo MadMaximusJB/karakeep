@@ -23,7 +23,6 @@ import serverConfig from "@karakeep/shared/config";
 import logger from "@karakeep/shared/logger";
 import { DequeuedJob, getQueueClient } from "@karakeep/shared/queueing";
 import { tryCatch } from "@karakeep/shared/tryCatch";
-import { isVideoCenteredLink } from "@karakeep/shared/utils/bookmarkUtils";
 
 import { workerStatsCounter } from "../metrics";
 import {
@@ -114,7 +113,6 @@ async function runWorker(job: DequeuedJob<ZVideoRequest>) {
     userId,
     videoAssetId: oldVideoAssetId,
     videoPosterAssetId: oldPosterAssetId,
-    readerViewStatus,
   } = await getBookmarkDetails(bookmarkId);
 
   const downloadEnabled = onDemand
@@ -155,66 +153,64 @@ async function runWorker(job: DequeuedJob<ZVideoRequest>) {
       fileSize,
     );
 
-    if (isVideoCenteredLink({ url, videoAssetId, readerViewStatus })) {
-      const { data: frame, error } = await tryCatch(
-        execa(
-          "ffmpeg",
-          [
-            "-v",
-            "error",
-            "-nostdin",
-            "-protocol_whitelist",
-            "file,pipe",
-            "-format_whitelist",
-            "mov,matroska,webm,mpegts,avi,flv,ogg,mpeg,asf",
-            "-i",
-            assetPath,
-            "-map",
-            "0:V:0",
-            "-frames:v",
-            "1",
-            "-vf",
-            "scale=640:640:force_original_aspect_ratio=decrease",
-            "-f",
-            "image2pipe",
-            "-c:v",
-            "mjpeg",
-            "pipe:1",
-          ],
-          {
-            encoding: "buffer",
-            timeout: 8000,
-            maxBuffer: 1024 * 1024,
-            cancelSignal: job.abortSignal,
-          },
-        ),
+    const { data: frame, error } = await tryCatch(
+      execa(
+        "ffmpeg",
+        [
+          "-v",
+          "error",
+          "-nostdin",
+          "-protocol_whitelist",
+          "file,pipe",
+          "-format_whitelist",
+          "mov,matroska,webm,mpegts,avi,flv,ogg,mpeg,asf",
+          "-i",
+          assetPath,
+          "-map",
+          "0:V:0",
+          "-frames:v",
+          "1",
+          "-vf",
+          "scale=640:640:force_original_aspect_ratio=decrease",
+          "-f",
+          "image2pipe",
+          "-c:v",
+          "mjpeg",
+          "pipe:1",
+        ],
+        {
+          encoding: "buffer",
+          timeout: 8000,
+          maxBuffer: 1024 * 1024,
+          cancelSignal: job.abortSignal,
+        },
+      ),
+    );
+    job.abortSignal.throwIfAborted();
+    if (error) {
+      logger.info(`[VideoCrawler][${jobId}] Could not generate video poster`);
+    }
+    if (frame?.stdout.length) {
+      const asset = Buffer.from(frame.stdout);
+      const id = newAssetId();
+      const { error: posterError } = await tryCatch(
+        (async () => {
+          const approval = await QuotaService.checkStorageQuota(
+            db,
+            userId,
+            fileSize + asset.byteLength,
+          );
+          await saveAsset({
+            userId,
+            assetId: id,
+            asset,
+            metadata: { contentType: "image/jpeg" },
+            quotaApproved: approval,
+          });
+        })(),
       );
-      job.abortSignal.throwIfAborted();
-      if (error) {
-        logger.info(`[VideoCrawler][${jobId}] Could not generate video poster`);
-      }
-      if (frame?.stdout.length) {
-        const asset = Buffer.from(frame.stdout);
-        const id = newAssetId();
-        const { error: posterError } = await tryCatch(
-          (async () => {
-            const approval = await QuotaService.checkStorageQuota(
-              db,
-              userId,
-              fileSize + asset.byteLength,
-            );
-            await saveAsset({
-              userId,
-              assetId: id,
-              asset,
-              metadata: { contentType: "image/jpeg" },
-              quotaApproved: approval,
-            });
-          })(),
-        );
-        if (!posterError) {
-          poster = { id, size: asset.byteLength };
-        }
+      if (!posterError) {
+        poster = { id, size: asset.byteLength };
       }
     }
 
