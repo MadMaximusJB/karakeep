@@ -47,12 +47,8 @@ export class VideoWorker {
           "videoWorker.run",
           withWorkerEventLog("videoWorker.run", runWorker),
         ),
-        onComplete: async (job) => {
+        onComplete: async () => {
           workerStatsCounter.labels("video", "completed").inc();
-          const jobId = job.id;
-          logger.info(
-            `[VideoCrawler][${jobId}] Video Download Completed successfully`,
-          );
           return Promise.resolve();
         },
         onError: async (job) => {
@@ -127,87 +123,21 @@ async function runWorker(job: DequeuedJob<ZVideoRequest>) {
     return;
   }
 
-  const runProxy = selectRunProxies();
-  let normalizedUrl: string;
-  try {
-    const resolvedUrl = await resolveValidatedRedirectUrl(
-      url,
-      { signal: job.abortSignal },
-      runProxy,
-    );
-    normalizedUrl = resolvedUrl.toString();
-  } catch (error) {
-    logger.warn(
-      `[VideoCrawler][${jobId}] Skipping video download for "${url}": ${
-        error instanceof Error ? error.message : String(error)
-      }`,
-    );
-    return;
-  }
-
-  const videoAssetId = newAssetId();
-  let assetPath = `${TMP_FOLDER}/${videoAssetId}`;
   await fs.promises.mkdir(TMP_FOLDER, { recursive: true });
-
-  const proxy = getProxyAgent(normalizedUrl, runProxy);
-  const ytDlpArguments = prepareYtDlpArguments(
-    normalizedUrl,
-    proxy?.proxy.toString(),
-    assetPath,
-  );
-
-  try {
-    logger.info(
-      `[VideoCrawler][${jobId}] Attempting to download a file from "${normalizedUrl}" to "${assetPath}" using the following arguments: "${ytDlpArguments}"`,
-    );
-
-    await execa("yt-dlp", ytDlpArguments, {
-      cancelSignal: job.abortSignal,
-    });
-    const downloadPath = await findAssetFile(videoAssetId);
-    if (!downloadPath) {
-      logger.info(
-        "[VideoCrawler][${jobId}] yt-dlp didn't download anything. Skipping ...",
-      );
-      return;
+  const runProxy = selectRunProxies();
+  const candidates = new Set([...(job.data.mediaUrls ?? []), url]);
+  let video: Awaited<ReturnType<typeof downloadVideo>>;
+  for (const candidate of candidates) {
+    job.abortSignal.throwIfAborted();
+    video = await downloadVideo(job, candidate, runProxy, candidate !== url);
+    if (video) {
+      break;
     }
-    assetPath = downloadPath;
-  } catch (e) {
-    const err = e as Error;
-    if (
-      err.message.includes("ERROR: Unsupported URL:") ||
-      err.message.includes("No media found")
-    ) {
-      logger.info(
-        `[VideoCrawler][${jobId}] Skipping video download from "${normalizedUrl}", because it's not one of the supported yt-dlp URLs`,
-      );
-      return;
-    }
-    const genericError = `[VideoCrawler][${jobId}] Failed to download a file from "${normalizedUrl}" to "${assetPath}"`;
-    if ("stderr" in err) {
-      logger.error(`${genericError}: ${err.stderr}`);
-    } else {
-      logger.error(genericError);
-    }
-    await deleteLeftOverAssetFile(jobId, videoAssetId);
+  }
+  if (!video) {
     return;
   }
-
-  logger.info(
-    `[VideoCrawler][${jobId}] Finished downloading a file from "${normalizedUrl}" to "${assetPath}"`,
-  );
-
-  // Get file size and check quota before saving
-  const stats = await fs.promises.stat(assetPath);
-  const fileSize = stats.size;
-  const maxSizeMb = serverConfig.crawler.maxVideoDownloadSize;
-  if (maxSizeMb > 0 && fileSize > maxSizeMb * 1024 * 1024) {
-    logger.info(
-      `[VideoCrawler][${jobId}] Downloaded video exceeds the size limit`,
-    );
-    await deleteLeftOverAssetFile(jobId, videoAssetId);
-    return;
-  }
+  const { videoAssetId, assetPath, fileSize } = video;
 
   try {
     const quotaApproved = await QuotaService.checkStorageQuota(
@@ -241,7 +171,7 @@ async function runWorker(job: DequeuedJob<ZVideoRequest>) {
     await silentDeleteAsset(userId, oldVideoAssetId);
 
     logger.info(
-      `[VideoCrawler][${jobId}] Finished downloading video from "${normalizedUrl}" and adding it to the database`,
+      `[VideoCrawler][${jobId}] Finished downloading video from "${url}" and adding it to the database`,
     );
   } catch (error) {
     if (error instanceof StorageQuotaError) {
@@ -252,6 +182,65 @@ async function runWorker(job: DequeuedJob<ZVideoRequest>) {
       return;
     }
     throw error;
+  }
+}
+
+async function downloadVideo(
+  job: DequeuedJob<ZVideoRequest>,
+  candidate: string,
+  runProxy: ReturnType<typeof selectRunProxies>,
+  discovered: boolean,
+) {
+  const label = discovered ? "discovered media URL" : "bookmark URL";
+  const prefix = `[VideoCrawler][${job.id}]`;
+  const videoAssetId = newAssetId();
+  const outputPath = path.join(TMP_FOLDER, videoAssetId);
+  try {
+    const resolvedUrl = await resolveValidatedRedirectUrl(
+      candidate,
+      { signal: job.abortSignal },
+      runProxy,
+    );
+    const proxy = getProxyAgent(resolvedUrl.href, runProxy);
+    const args = prepareYtDlpArguments(
+      resolvedUrl.href,
+      proxy?.proxy.toString(),
+      outputPath,
+    );
+    logger.info(`${prefix} Attempting video download from ${label}`);
+    await execa("yt-dlp", args, { cancelSignal: job.abortSignal });
+
+    const assetPath = await findAssetFile(videoAssetId);
+    if (!assetPath) {
+      return;
+    }
+    const { size: fileSize } = await fs.promises.stat(assetPath);
+    const maxSizeMb = serverConfig.crawler.maxVideoDownloadSize;
+    if (maxSizeMb > 0 && fileSize > maxSizeMb * 1024 * 1024) {
+      logger.info(`${prefix} Downloaded video exceeds the size limit`);
+      await deleteLeftOverAssetFile(job.id, videoAssetId);
+      return;
+    }
+    return { videoAssetId, assetPath, fileSize };
+  } catch (error) {
+    await deleteLeftOverAssetFile(job.id, videoAssetId);
+    job.abortSignal.throwIfAborted();
+    const stderr =
+      error && typeof error === "object" && "stderr" in error
+        ? String(error.stderr)
+        : "";
+    if (
+      stderr.includes("Unsupported URL:") ||
+      stderr.includes("No media found")
+    ) {
+      logger.info(`${prefix} No supported video found at ${label}`);
+      return;
+    }
+    // Discovered URLs can contain short-lived credentials in query strings.
+    const forbidden = /\b403\b/.test(stderr);
+    logger.warn(
+      `${prefix} Video download from ${label} failed${forbidden ? " (HTTP 403)" : ""}`,
+    );
   }
 }
 

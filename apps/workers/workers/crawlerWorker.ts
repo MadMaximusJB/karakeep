@@ -111,6 +111,7 @@ import {
   waitForPageLoadAndAutoconsent,
 } from "./utils/autoconsent";
 import { waitForChallengeToClear } from "./utils/botChallenge";
+import { findMediaUrls, observeVideoPlayback } from "./utils/videoDiscovery";
 import {
   CONTEXT_CLOSE_TIMEOUT_MS,
   getBrowserUserAgent,
@@ -172,6 +173,7 @@ export interface CrawlContext {
    * are fetched over plain HTTP instead of with the browser.
    */
   browserCrawlingEnabled: boolean;
+  archiveVideos?: boolean;
   log: CrawlLogger;
 }
 
@@ -386,6 +388,9 @@ async function runCrawler(
     runProxy,
     // null means the user has no explicit setting, which defaults to enabled.
     browserCrawlingEnabled: userData.browserCrawlingEnabled !== false,
+    archiveVideos:
+      serverConfig.crawler.downloadVideo ||
+      (await hasEnabledListSetting(bookmarkId, userId, "archiveVideos")),
     log,
   };
 
@@ -475,7 +480,7 @@ async function runCrawler(
       probeMetadataPromise,
     });
 
-    await enqueuePostCrawlJobs(ctx, job);
+    await enqueuePostCrawlJobs(ctx, job, page.mediaUrls);
 
     // Do the archival as a separate last step as it has the potential for failure
     if (
@@ -915,7 +920,7 @@ const crawlAndParseUrl = traced(
   async (
     ctx: CrawlContext,
     args: CrawlAndParseUrlArgs,
-  ): Promise<{ htmlContent: string; url: string }> => {
+  ): Promise<{ htmlContent: string; url: string; mediaUrls: string[] }> => {
     const { url, userId, jobId, bookmarkId, abortSignal, runProxy, log } = ctx;
     const {
       oldAssets,
@@ -958,11 +963,22 @@ const crawlAndParseUrl = traced(
       isBlockedPage(result) &&
       (await hasEnabledListSetting(bookmarkId, userId, "useFlareSolverr"))
     ) {
-      result =
-        (await crawlWithFlareSolverr(ctx, result.url, endpoint)) ?? result;
+      const recovered = await crawlWithFlareSolverr(ctx, result.url, endpoint);
+      if (recovered) {
+        result = recovered;
+        if (
+          ctx.archiveVideos &&
+          ctx.browserCrawlingEnabled &&
+          !findMediaUrls(result.htmlContent, result.url).length
+        ) {
+          const { data } = await tryCatch(observeRecoveredVideo(ctx, result));
+          abortSignal.throwIfAborted();
+          result.mediaUrls = data ?? undefined;
+        }
+      }
     }
 
-    if (precrawledArchiveAssetId) {
+    if (precrawledArchiveAssetId && !result.screenshot) {
       result.screenshot = await screenshotPrecrawledArchive(
         ctx,
         result.htmlContent,
@@ -1193,7 +1209,18 @@ const crawlAndParseUrl = traced(
       assetIdsToDelete.map((assetId) => silentDeleteAsset(userId, assetId)),
     );
 
-    return { htmlContent, url: browserUrl };
+    return {
+      htmlContent,
+      url: browserUrl,
+      mediaUrls: ctx.archiveVideos
+        ? [
+            ...new Set([
+              ...(result.mediaUrls ?? []),
+              ...findMediaUrls(htmlContent, browserUrl),
+            ]),
+          ].slice(0, 5)
+        : [],
+    };
   },
 );
 
@@ -1234,6 +1261,7 @@ async function storeFullPageArchive(
 }
 
 interface CrawlPageResult {
+  mediaUrls?: string[];
   htmlContent: string;
   screenshot: Buffer | undefined;
   pdf: Buffer | undefined;
@@ -1259,6 +1287,7 @@ const flareSolverrResponseSchema = z.object({
     url: z.url(),
     status: z.number().int().min(200).max(299),
     response: z.string().min(1),
+    screenshot: z.string().nullish(),
   }),
 });
 
@@ -1283,6 +1312,7 @@ async function crawlWithFlareSolverr(
         cmd: "request.get",
         url: target.url.href,
         maxTimeout,
+        returnScreenshot: serverConfig.crawler.storeScreenshot,
       }),
       redirect: "error",
       signal: AbortSignal.any([abortSignal, AbortSignal.timeout(maxTimeout)]),
@@ -1304,9 +1334,14 @@ async function crawlWithFlareSolverr(
       return;
     }
 
+    const screenshot = solution.screenshot
+      ? Buffer.from(solution.screenshot, "base64")
+      : undefined;
     const result = {
       htmlContent: solution.response,
-      screenshot: undefined,
+      screenshot: screenshot?.subarray(0, 8).equals(PNG_SIGNATURE)
+        ? screenshot
+        : undefined,
       pdf: undefined,
       statusCode: solution.status,
       url: finalUrl.url.href,
@@ -1317,6 +1352,46 @@ async function crawlWithFlareSolverr(
   } catch {
     abortSignal.throwIfAborted();
     log.info("FlareSolverr could not retrieve the page");
+  }
+}
+
+async function observeRecoveredVideo(
+  ctx: CrawlContext,
+  result: CrawlPageResult,
+): Promise<string[]> {
+  const browser = await getBrowserInstance();
+  if (!browser) {
+    return [];
+  }
+
+  const context = await browser.newContext({
+    offline: true,
+    serviceWorkers: "block",
+  });
+  trackContext(ctx.jobId, context);
+  let page: Page | undefined;
+  try {
+    page = await context.newPage();
+    const navigationUrl = new URL(result.url);
+    navigationUrl.hash = "";
+    // Let inline players reveal their media request without replaying the
+    // recovered document's network traffic or sharing the solver's session.
+    await page.route(
+      navigationUrl.href,
+      (route) =>
+        route.fulfill({
+          contentType: "text/html; charset=utf-8",
+          body: result.htmlContent,
+        }),
+      { times: 1 },
+    );
+    await page.goto(navigationUrl.href, {
+      waitUntil: "domcontentloaded",
+      timeout: 4000,
+    });
+    return await observeVideoPlayback(page, ctx.abortSignal);
+  } finally {
+    await closePageAndContext(ctx, page, context, browser);
   }
 }
 
@@ -1445,13 +1520,25 @@ export const crawlPage = traced(
         forceStorePdf,
       );
 
-      return {
+      const result: CrawlPageResult = {
         htmlContent,
         statusCode: mainDocumentStatus ?? response?.status() ?? 0,
         screenshot,
         pdf,
         url: activePage.url(),
       };
+      if (
+        ctx.archiveVideos &&
+        !isBlockedPage(result) &&
+        !findMediaUrls(htmlContent, result.url).length
+      ) {
+        const { data } = await tryCatch(
+          observeVideoPlayback(activePage, abortSignal),
+        );
+        abortSignal.throwIfAborted();
+        result.mediaUrls = data ?? undefined;
+      }
+      return result;
     } finally {
       await closePageAndContext(ctx, page, context, browser);
     }
@@ -1861,6 +1948,7 @@ const browserlessCrawlPage = traced(
 async function enqueuePostCrawlJobs(
   ctx: CrawlContext,
   job: DequeuedJob<ZCrawlLinkRequest>,
+  mediaUrls: string[],
 ): Promise<void> {
   const { bookmarkId, userId, url } = ctx;
   // Propagate priority to child jobs
@@ -1901,15 +1989,13 @@ async function enqueuePostCrawlJobs(
   // Update the search index
   await triggerSearchReindex(bookmarkId, enqueueOpts);
 
-  if (
-    serverConfig.crawler.downloadVideo ||
-    (await hasEnabledListSetting(bookmarkId, userId, "archiveVideos"))
-  ) {
+  if (ctx.archiveVideos) {
     // Trigger a potential download of a video from the URL
     await VideoWorkerQueue.enqueue(
       {
         bookmarkId,
         url,
+        mediaUrls,
       },
       { ...enqueueOpts, idempotencyKey: `auto-video:${bookmarkId}` },
     );
@@ -1964,6 +2050,8 @@ async function saveBufferAsset(
   return assetId;
 }
 
+const PNG_SIGNATURE = Buffer.from("89504e470d0a1a0a", "hex");
+
 const CAPTURED_ASSETS = {
   screenshot: {
     captureSpanName: "crawlPage.captureScreenshot",
@@ -1988,7 +2076,11 @@ function storeCapturedAsset(
   kind: keyof typeof CAPTURED_ASSETS,
   data: Buffer | undefined,
 ) {
-  const { storeSpanName, label, contentType, fileName } = CAPTURED_ASSETS[kind];
+  const { storeSpanName, label } = CAPTURED_ASSETS[kind];
+  const { contentType, fileName } =
+    kind === "screenshot" && data?.subarray(0, 8).equals(PNG_SIGNATURE)
+      ? { contentType: "image/png", fileName: "screenshot.png" }
+      : CAPTURED_ASSETS[kind];
   return span(storeSpanName, async () => {
     setSpanAttributes({ "asset.size": data?.byteLength ?? 0 });
     if (!data) {

@@ -271,6 +271,7 @@ export async function triggerSearchReindex(
 export const zvideoRequestSchema = z.object({
   bookmarkId: z.string(),
   url: z.string(),
+  mediaUrls: z.array(z.string().url()).max(5).optional(),
   // Explicitly requested by the user (e.g. "Preserve Video"), as opposed to
   // the automatic download after a crawl.
   onDemand: z.boolean().optional(),
