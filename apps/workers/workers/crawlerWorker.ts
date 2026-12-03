@@ -1213,12 +1213,9 @@ const crawlAndParseUrl = traced(
       htmlContent,
       url: browserUrl,
       mediaUrls: ctx.archiveVideos
-        ? [
-            ...new Set([
-              ...(result.mediaUrls ?? []),
-              ...findMediaUrls(htmlContent, browserUrl),
-            ]),
-          ].slice(0, 5)
+        ? result.mediaUrls?.length
+          ? result.mediaUrls
+          : findMediaUrls(htmlContent, browserUrl)
         : [],
     };
   },

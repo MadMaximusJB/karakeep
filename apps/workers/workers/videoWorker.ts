@@ -125,7 +125,9 @@ async function runWorker(job: DequeuedJob<ZVideoRequest>) {
 
   await fs.promises.mkdir(TMP_FOLDER, { recursive: true });
   const runProxy = selectRunProxies();
-  const candidates = new Set([...(job.data.mediaUrls ?? []), url]);
+  const candidates = new Set(
+    job.data.mediaUrls?.length ? job.data.mediaUrls : [url],
+  );
   let video: Awaited<ReturnType<typeof downloadVideo>>;
   for (const candidate of candidates) {
     job.abortSignal.throwIfAborted();
@@ -207,6 +209,14 @@ async function downloadVideo(
       proxy?.proxy.toString(),
       outputPath,
     );
+    if (
+      !job.data.onDemand &&
+      !discovered &&
+      !/\.(?:mp4|webm|mov|m4v|m3u8|mpd)$/i.test(resolvedUrl.pathname)
+    ) {
+      // The generic extractor can select unrelated media embedded on a page.
+      args.push("--use-extractors", "default,-generic");
+    }
     logger.info(`${prefix} Attempting video download from ${label}`);
     await execa("yt-dlp", args, { cancelSignal: job.abortSignal });
 
