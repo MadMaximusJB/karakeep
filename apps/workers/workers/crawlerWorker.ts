@@ -932,14 +932,7 @@ const crawlAndParseUrl = traced(
       "crawler.forceStorePdf": forceStorePdf,
       "crawler.hasPrecrawledArchive": !!precrawledArchiveAssetId,
     });
-    let result: {
-      htmlContent: string;
-      screenshot: Buffer | undefined;
-      pdf: Buffer | undefined;
-      statusCode: number | null;
-      url: string;
-    };
-
+    let result: CrawlPageResult;
     if (precrawledArchiveAssetId) {
       log.info(
         `The page has been precrawled. Will use the precrawled archive instead.`,
@@ -948,26 +941,32 @@ const crawlAndParseUrl = traced(
         userId,
         assetId: precrawledArchiveAssetId,
       });
-      const htmlContent = asset.asset.toString();
       result = {
-        htmlContent,
-        screenshot: await screenshotPrecrawledArchive(ctx, htmlContent),
+        htmlContent: asset.asset.toString(),
+        screenshot: undefined,
         pdf: undefined,
         statusCode: 200,
         url,
       };
     } else {
-      const crawled = await crawlPage(ctx, forceStorePdf);
-      result = crawled;
-      const endpoint = serverConfig.crawler.flareSolverrUrl;
-      if (
-        endpoint &&
-        isBlockedPage(crawled) &&
-        (await hasEnabledListSetting(bookmarkId, userId, "useFlareSolverr"))
-      ) {
-        result =
-          (await crawlWithFlareSolverr(ctx, crawled.url, endpoint)) ?? crawled;
-      }
+      result = await crawlPage(ctx, forceStorePdf);
+    }
+
+    const endpoint = serverConfig.crawler.flareSolverrUrl;
+    if (
+      endpoint &&
+      isBlockedPage(result) &&
+      (await hasEnabledListSetting(bookmarkId, userId, "useFlareSolverr"))
+    ) {
+      result =
+        (await crawlWithFlareSolverr(ctx, result.url, endpoint)) ?? result;
+    }
+
+    if (precrawledArchiveAssetId) {
+      result.screenshot = await screenshotPrecrawledArchive(
+        ctx,
+        result.htmlContent,
+      );
     }
     abortSignal.throwIfAborted();
 
