@@ -1,15 +1,17 @@
 import fs from "fs";
 import * as os from "os";
 import path from "path";
+import { eq } from "drizzle-orm";
 import { execa } from "execa";
 
 import { db } from "@karakeep/db";
-import { AssetTypes } from "@karakeep/db/schema";
+import { assets, AssetTypes } from "@karakeep/db/schema";
 import {
   addLogFields,
   ASSET_TYPES,
   newAssetId,
   QuotaService,
+  saveAsset,
   saveAssetFromFile,
   silentDeleteAsset,
   StorageQuotaError,
@@ -20,6 +22,8 @@ import {
 import serverConfig from "@karakeep/shared/config";
 import logger from "@karakeep/shared/logger";
 import { DequeuedJob, getQueueClient } from "@karakeep/shared/queueing";
+import { tryCatch } from "@karakeep/shared/tryCatch";
+import { isVideoCenteredLink } from "@karakeep/shared/utils/bookmarkUtils";
 
 import { workerStatsCounter } from "../metrics";
 import {
@@ -109,6 +113,8 @@ async function runWorker(job: DequeuedJob<ZVideoRequest>) {
     url,
     userId,
     videoAssetId: oldVideoAssetId,
+    videoPosterAssetId: oldPosterAssetId,
+    readerViewStatus,
   } = await getBookmarkDetails(bookmarkId);
 
   const downloadEnabled = onDemand
@@ -140,6 +146,7 @@ async function runWorker(job: DequeuedJob<ZVideoRequest>) {
     return;
   }
   const { videoAssetId, assetPath, fileSize } = video;
+  let poster: { id: string; size: number } | undefined;
 
   try {
     const quotaApproved = await QuotaService.checkStorageQuota(
@@ -147,6 +154,69 @@ async function runWorker(job: DequeuedJob<ZVideoRequest>) {
       userId,
       fileSize,
     );
+
+    if (isVideoCenteredLink({ url, videoAssetId, readerViewStatus })) {
+      const { data: frame, error } = await tryCatch(
+        execa(
+          "ffmpeg",
+          [
+            "-v",
+            "error",
+            "-nostdin",
+            "-protocol_whitelist",
+            "file,pipe",
+            "-format_whitelist",
+            "mov,matroska,webm,mpegts,avi,flv,ogg,mpeg,asf",
+            "-i",
+            assetPath,
+            "-map",
+            "0:V:0",
+            "-frames:v",
+            "1",
+            "-vf",
+            "scale=640:640:force_original_aspect_ratio=decrease",
+            "-f",
+            "image2pipe",
+            "-c:v",
+            "mjpeg",
+            "pipe:1",
+          ],
+          {
+            encoding: "buffer",
+            timeout: 8000,
+            maxBuffer: 1024 * 1024,
+            cancelSignal: job.abortSignal,
+          },
+        ),
+      );
+      job.abortSignal.throwIfAborted();
+      if (error) {
+        logger.info(`[VideoCrawler][${jobId}] Could not generate video poster`);
+      }
+      if (frame?.stdout.length) {
+        const asset = Buffer.from(frame.stdout);
+        const id = newAssetId();
+        const { error: posterError } = await tryCatch(
+          (async () => {
+            const approval = await QuotaService.checkStorageQuota(
+              db,
+              userId,
+              fileSize + asset.byteLength,
+            );
+            await saveAsset({
+              userId,
+              assetId: id,
+              asset,
+              metadata: { contentType: "image/jpeg" },
+              quotaApproved: approval,
+            });
+          })(),
+        );
+        if (!posterError) {
+          poster = { id, size: asset.byteLength };
+        }
+      }
+    }
 
     await saveAssetFromFile({
       userId,
@@ -156,7 +226,7 @@ async function runWorker(job: DequeuedJob<ZVideoRequest>) {
       quotaApproved,
     });
 
-    await db.transaction((txn) => {
+    db.transaction((txn) => {
       updateAsset(
         oldVideoAssetId,
         {
@@ -169,21 +239,45 @@ async function runWorker(job: DequeuedJob<ZVideoRequest>) {
         },
         txn,
       );
+      if (oldPosterAssetId) {
+        txn.delete(assets).where(eq(assets.id, oldPosterAssetId)).run();
+      }
+      if (poster) {
+        txn
+          .insert(assets)
+          .values({
+            ...poster,
+            bookmarkId,
+            userId,
+            assetType: AssetTypes.LINK_VIDEO_POSTER,
+            contentType: "image/jpeg",
+            fileName: "video-poster.jpg",
+          })
+          .run();
+      }
     });
-    await silentDeleteAsset(userId, oldVideoAssetId);
+    await Promise.all([
+      silentDeleteAsset(userId, oldVideoAssetId),
+      silentDeleteAsset(userId, oldPosterAssetId),
+    ]);
 
     logger.info(
       `[VideoCrawler][${jobId}] Finished downloading video from "${url}" and adding it to the database`,
     );
   } catch (error) {
+    await Promise.all([
+      silentDeleteAsset(userId, videoAssetId),
+      silentDeleteAsset(userId, poster?.id),
+    ]);
     if (error instanceof StorageQuotaError) {
       logger.warn(
         `[VideoCrawler][${jobId}] Skipping video storage due to quota exceeded: ${error.message}`,
       );
-      await deleteLeftOverAssetFile(jobId, videoAssetId);
       return;
     }
     throw error;
+  } finally {
+    await deleteLeftOverAssetFile(jobId, videoAssetId);
   }
 }
 

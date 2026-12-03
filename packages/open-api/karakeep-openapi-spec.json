@@ -279,6 +279,10 @@
                     "type": "string",
                     "nullable": true
                   },
+                  "videoPosterAssetId": {
+                    "type": "string",
+                    "nullable": true
+                  },
                   "favicon": {
                     "type": "string",
                     "nullable": true
@@ -455,6 +459,7 @@
                     "bannerImage",
                     "fullPageArchive",
                     "video",
+                    "videoPoster",
                     "bookmarkAsset",
                     "precrawledArchive",
                     "userUploaded",
@@ -2355,6 +2360,7 @@
                       "bannerImage",
                       "fullPageArchive",
                       "video",
+                      "videoPoster",
                       "bookmarkAsset",
                       "precrawledArchive",
                       "userUploaded",
@@ -2393,6 +2399,7 @@
                         "bannerImage",
                         "fullPageArchive",
                         "video",
+                        "videoPoster",
                         "bookmarkAsset",
                         "precrawledArchive",
                         "userUploaded",

@@ -194,6 +194,9 @@ export class Bookmark extends BareBookmark {
         )?.id,
         videoAssetId: assets.find((a) => a.assetType == AssetTypes.LINK_VIDEO)
           ?.id,
+        videoPosterAssetId: assets.find(
+          (a) => a.assetType === AssetTypes.LINK_VIDEO_POSTER,
+        )?.id,
         url: link.url,
         title: link.title,
         description: link.description,
@@ -742,6 +745,9 @@ export class Bookmark extends BareBookmark {
             }
             if (row.assets.assetType == AssetTypes.LINK_VIDEO) {
               content.videoAssetId = row.assets.id;
+            }
+            if (row.assets.assetType === AssetTypes.LINK_VIDEO_POSTER) {
+              content.videoPosterAssetId = row.assets.id;
             }
             if (row.assets.assetType == AssetTypes.LINK_PRECRAWLED_ARCHIVE) {
               content.precrawledArchiveAssetId = row.assets.id;

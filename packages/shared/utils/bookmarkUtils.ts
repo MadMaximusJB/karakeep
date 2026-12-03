@@ -27,6 +27,39 @@ export function getBookmarkLinkImageUrl(bookmark: ZBookmarkedLink) {
   };
 }
 
+export function isVideoCenteredLink(
+  link: Pick<ZBookmarkedLink, "url" | "videoAssetId" | "readerViewStatus">,
+) {
+  if (!link.videoAssetId) {
+    return false;
+  }
+  if (
+    link.readerViewStatus === "not_readable" ||
+    link.readerViewStatus === "unavailable"
+  ) {
+    return true;
+  }
+  try {
+    const url = new URL(link.url);
+    return (
+      /\.(?:mp4|webm|mov|m4v|m3u8|mpd)$/i.test(url.pathname) ||
+      (url.hostname === "youtu.be" && url.pathname.length > 1) ||
+      ((url.hostname === "youtube.com" ||
+        url.hostname.endsWith(".youtube.com")) &&
+        ((url.pathname === "/watch" && url.searchParams.has("v")) ||
+          /^\/(?:embed|shorts|v)\//.test(url.pathname)))
+    );
+  } catch {
+    return false;
+  }
+}
+
+export function getBookmarkVideoPosterUrl(link: ZBookmarkedLink) {
+  return link.videoPosterAssetId
+    ? getAssetUrl(link.videoPosterAssetId)
+    : getBookmarkLinkImageUrl(link)?.url;
+}
+
 export function isBookmarkStillCrawling(bookmark: ZBookmark) {
   if (bookmark.content.type != BookmarkTypes.LINK) {
     return false;

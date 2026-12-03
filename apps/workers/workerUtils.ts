@@ -39,6 +39,7 @@ export async function getBookmarkDetails(bookmarkId: string) {
     userId: bookmark.userId,
     createdAt: bookmark.createdAt,
     crawledAt: bookmark.link.crawledAt,
+    readerViewStatus: bookmark.link.readerViewStatus,
     probeMetadataAt: bookmark.link.probeMetadataAt,
     screenshotAssetId: bookmark.assets.find(
       (a) => a.assetType == AssetTypes.LINK_SCREENSHOT,
@@ -53,6 +54,9 @@ export async function getBookmarkDetails(bookmarkId: string) {
     )?.id,
     videoAssetId: bookmark.assets.find(
       (a) => a.assetType == AssetTypes.LINK_VIDEO,
+    )?.id,
+    videoPosterAssetId: bookmark.assets.find(
+      (a) => a.assetType === AssetTypes.LINK_VIDEO_POSTER,
     )?.id,
     precrawledArchiveAssetId: bookmark.assets
       .filter((a) => a.assetType == AssetTypes.LINK_PRECRAWLED_ARCHIVE)

@@ -38,6 +38,10 @@ import {
   ZBookmarkedLink,
 } from "@karakeep/shared/types/bookmarks";
 import { READER_FONT_FAMILIES } from "@karakeep/shared/types/readers";
+import {
+  getBookmarkVideoPosterUrl,
+  isVideoCenteredLink,
+} from "@karakeep/shared/utils/bookmarkUtils";
 
 import { contentRendererRegistry } from "./content-renderers";
 import ReaderSettingsPopover from "./ReaderSettingsPopover";
@@ -98,7 +102,13 @@ function VideoSection({ link }: { link: ZBookmarkedLink }) {
     <div className="relative h-full w-full overflow-hidden">
       <div className="absolute inset-0 h-full w-full">
         {/* eslint-disable-next-line jsx-a11y/media-has-caption -- captions not (yet) available */}
-        <video className="m-auto max-h-full max-w-full" controls>
+        <video
+          className="m-auto max-h-full max-w-full"
+          poster={getBookmarkVideoPosterUrl(link)}
+          preload="none"
+          controls
+          playsInline
+        >
           <source src={`/api/assets/${link.videoAssetId}`} />
           Not supported by your browser
         </video>
@@ -127,6 +137,11 @@ export default function LinkContentSection({
   const availableRenderers = contentRendererRegistry.getRenderers(bookmark);
   let defaultSection = availableRenderers[0]?.id ?? "cached";
   if (
+    bookmark.content.type === BookmarkTypes.LINK &&
+    isVideoCenteredLink(bookmark.content)
+  ) {
+    defaultSection = "video";
+  } else if (
     availableRenderers.length === 0 &&
     bookmark.content.type === BookmarkTypes.LINK
   ) {
